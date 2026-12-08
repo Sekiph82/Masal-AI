@@ -11,7 +11,7 @@ struct MasalVoiceReply: Decodable {
     }
     struct DeviceAction: Decodable {
         let type: String
-        let alias: String
+        let alias: String?
     }
     let text: String
     let expression: String
@@ -46,20 +46,22 @@ struct MasalVoiceTransport {
     }
 
     func opening() async throws -> MasalVoiceReply {
-        try await write("opening", fields: [:])
+        try await write("opening", body: Data("{}".utf8))
     }
 
-    func turn(wav: Data) async throws -> MasalVoiceReply {
+    func turn(wav: Data, generation: UInt64) async throws -> MasalVoiceReply {
         guard wav.count > 44, wav.count <= 640_100 else { throw Failure.invalidAudio }
-        return try await write("turn", fields: ["session": sessionID, "audio_wav": wav.base64EncodedString()])
+        return try await write("turn", body: JSONSerialization.data(withJSONObject: [
+            "session": sessionID, "audio_wav": wav.base64EncodedString(), "generation": generation
+        ]))
     }
 
-    private func write(_ path: String, fields: [String: String]) async throws -> MasalVoiceReply {
+    private func write(_ path: String, body: Data) async throws -> MasalVoiceReply {
         var req = URLRequest(url: endpoint.appendingPathComponent("v1").appendingPathComponent(path))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer " + credential, forHTTPHeaderField: "Authorization")
-        req.httpBody = try JSONEncoder().encode(fields)
+        req.httpBody = body
         let (data, response) = try await requests.data(for: req)
         try Task.checkCancellation()
         guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
@@ -67,6 +69,7 @@ struct MasalVoiceTransport {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
+        guard data.count <= 6_500_000 else { throw Failure.invalidAudio }
         return try decoder.decode(MasalVoiceReply.self, from: data)
     }
 }

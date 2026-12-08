@@ -1,0 +1,259 @@
+import AVFAudio
+import Combine
+import Foundation
+import SwiftUI
+#if os(iOS)
+import UIKit
+#else
+import WatchKit
+#endif
+
+@MainActor final class MasalConversation: ObservableObject {
+    enum Phase: Equatable { case inactive, permission, listening, thinking, speaking, stopped }
+    @Published private(set) var phase: Phase = .inactive
+    @Published private(set) var fault = ""
+    @Published private(set) var expression = "neutral"
+    private let audio = MasalVoiceAudio()
+    private let generation = MasalReplyGeneration()
+    private var microphone = MasalSpeechGate()
+    private var transport: MasalVoiceTransport?
+    private var configuration: MasalPrivateConfiguration?
+    private var incoming: Task<Void, Never>?
+    private var permission: Task<Void, Never>?
+    private var captureID = UUID()
+    private var hasGreeted = false
+    private var active = false
+    private var cues = [MasalVoiceReply.Viseme]()
+    private var cueIndex = 0
+    private var lastCueClock = 0.0
+    private var audioRelease = Date.distantPast
+    private(set) var phaseStart = Date()
+
+    func open(_ config: MasalPrivateConfiguration, greet: Bool = true) {
+        if active && configuration == config { return }
+        let differentConfiguration = configuration != config
+        close(resetGreeting: differentConfiguration)
+        configuration = config
+        do {
+            transport = try MasalVoiceTransport(endpoint: config.endpoint, credential: config.credential)
+        } catch {
+            fail("Özel MASAL bağlantısını kontrol et.", stop: true)
+            return
+        }
+        captureID = UUID()
+        let capture = captureID
+        active = true
+        fault = ""
+        changePhase(.permission)
+        permission = Task { [weak self] in
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            guard !Task.isCancelled, let self, self.captureID == capture, self.active else { return }
+            if allowed {
+                self.begin(capture, greet: greet)
+            } else {
+                self.fail("Mikrofon izni kapalı.", stop: true)
+            }
+        }
+    }
+
+    private func begin(_ capture: UUID, greet: Bool) {
+        do {
+            try audio.start { [weak self] pcm in
+                guard let self, self.active, self.captureID == capture else { return }
+                self.heard(pcm)
+            }
+        } catch {
+            fail("Çift yönlü ses bu ses çıkışında başlatılamadı.", stop: true)
+            return
+        }
+        changePhase(.listening)
+        if greet, !hasGreeted {
+            hasGreeted = true
+            request(wav: nil)
+        }
+    }
+
+    private func heard(_ pcm: [Int16]) {
+        switch microphone.accept(pcm, speaking: audio.isPlaying || Date() < audioRelease) {
+        case .none:
+            return
+        case .began:
+            // Mark the old reply stale before stopping the player, whose callback may still fire.
+            invalidateSpeech()
+            fault = ""
+            changePhase(.listening)
+        case let .complete(wav):
+            request(wav: wav)
+        }
+    }
+
+    private func request(wav: Data?) {
+        guard active, let transport else { return }
+        incoming?.cancel()
+        let ticket = generation.next()
+        changePhase(.thinking)
+        incoming = Task { [weak self] in
+            do {
+                let reply: MasalVoiceReply
+                if let wav {
+                    reply = try await transport.turn(wav: wav, generation: ticket)
+                } else {
+                    reply = try await transport.opening()
+                }
+                guard !Task.isCancelled, let self, self.active, self.generation.owns(ticket) else { return }
+                self.consume(reply, ticket: ticket, allowDeviceAction: wav != nil)
+            } catch {
+                guard !Task.isCancelled, let self, self.active, self.generation.owns(ticket) else { return }
+                self.fail("MASAL yanıtına ulaşılamadı. Bir daha konuşabilirsin.", stop: false)
+            }
+        }
+    }
+
+    private func consume(_ reply: MasalVoiceReply, ticket: UInt64, allowDeviceAction: Bool) {
+        expression = allowDeviceAction ? (Self.knownExpressions.contains(reply.expression) ? reply.expression : "neutral") : "welcome"
+        guard let bytes = reply.audio else {
+            changePhase(.listening)
+            return
+        }
+        cues = reply.visemes.filter {
+            $0.start.isFinite && $0.end.isFinite && $0.amount.isFinite
+              && $0.start >= 0 && $0.start < $0.end && $0.end <= 45
+        }.sorted { $0.start < $1.start }
+        cueIndex = 0
+        lastCueClock = 0
+        let action = allowDeviceAction ? reply.action : nil
+        do {
+            try audio.play(bytes) { [weak self] in
+                guard let self, self.active, self.generation.owns(ticket) else { return }
+                self.audioRelease = Date().addingTimeInterval(0.15)
+                self.cues.removeAll()
+                self.changePhase(.listening)
+                if let action { self.perform(action, ticket: ticket) }
+            }
+            changePhase(.speaking)
+        } catch {
+            fail("Gelen ses oynatılamadı.", stop: false)
+        }
+    }
+
+    private func perform(_ action: MasalVoiceReply.DeviceAction, ticket: UInt64) {
+        guard active, generation.owns(ticket), action.type == "dial_contact", let alias = action.alias, alias == "karıcım" else { return }
+        guard let url = configuration?.phoneURL(alias: alias) else {
+            fail("Karıcım için bir numara seçilmemiş.", stop: false)
+            return
+        }
+        // Do not leave the app microphone open while the system call prompt is active.
+        close(resetGreeting: false)
+        #if os(iOS)
+        UIApplication.shared.open(url, options: [:]) { [weak self] accepted in
+            if !accepted { Task { @MainActor in self?.resumeAfterHandoff() } }
+        }
+        #else
+        WKApplication.shared().openSystemURL(url)
+        #endif
+    }
+
+    func resumeAfterHandoff() {
+        #if os(iOS)
+        guard UIApplication.shared.applicationState == .active, let config = configuration else { return }
+        open(config, greet: false)
+        #endif
+    }
+
+    private func invalidateSpeech() {
+        generation.cancel()
+        incoming?.cancel()
+        incoming = nil
+        if audio.isPlaying { audioRelease = Date().addingTimeInterval(0.15) }
+        audio.stopSpeech()
+        cues.removeAll()
+    }
+
+    func close(resetGreeting: Bool = true) {
+        captureID = UUID()
+        active = false
+        invalidateSpeech()
+        permission?.cancel()
+        permission = nil
+        audio.stop()
+        transport = nil
+        microphone = MasalSpeechGate()
+        fault = ""
+        expression = "neutral"
+        if resetGreeting { hasGreeted = false }
+        changePhase(.inactive)
+    }
+
+    private func fail(_ message: String, stop: Bool) {
+        if stop { close(resetGreeting: false) }
+        fault = message
+        changePhase(stop ? .stopped : .listening)
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(.failure)
+        #endif
+    }
+
+    func mouth(at _: Date) -> MasalMouth {
+        guard phase == .speaking, let time = audio.elapsed else { return .closed }
+        if time < lastCueClock { cueIndex = 0 }
+        lastCueClock = time
+        guard !cues.isEmpty else { return .closed }
+        while cueIndex + 1 < cues.count && cues[cueIndex].end <= time { cueIndex += 1 }
+        let cue = cues[cueIndex]
+        guard cue.start <= time, time < cue.end else { return .closed }
+        var pose = MasalMouth.forCue(cue.shape, amount: cue.amount)
+        guard pose.aperture > 0 else { return pose }
+        // Envelope is tied to the real audio clock, with exact mouth closure on MBP/rest.
+        let ramp = min(0.035, (cue.end - cue.start) * 0.35)
+        if ramp > 0 {
+            let previousIsOpen = cueIndex > 0 && cue.start - cues[cueIndex - 1].end < 0.010
+                && MasalMouth.forCue(cues[cueIndex - 1].shape, amount: cues[cueIndex - 1].amount).aperture > 0
+            let nextIsOpen = cueIndex + 1 < cues.count && cues[cueIndex + 1].start - cue.end < 0.010
+                && MasalMouth.forCue(cues[cueIndex + 1].shape, amount: cues[cueIndex + 1].amount).aperture > 0
+            if !previousIsOpen { pose.aperture *= Self.ease((time - cue.start) / ramp) }
+            if !nextIsOpen { pose.aperture *= Self.ease((cue.end - time) / ramp) }
+        }
+        return pose
+    }
+
+    private func changePhase(_ new: Phase) {
+        if phase != new { phaseStart = Date(); phase = new }
+    }
+
+    private static let knownExpressions: Set<String> =
+        ["neutral", "smile", "joy", "surprise", "serious", "concern", "sad"]
+
+    private static func ease(_ value: Double) -> Double {
+        let x = min(1, max(0, value))
+        return x * x * (3 - 2 * x)
+    }
+}
+
+struct MasalMouth {
+    enum Width: String { case narrow, medium, wide }
+    var aperture: Double
+    let width: Width
+
+    static let closed = MasalMouth(aperture: 0, width: .medium)
+
+    static func forCue(_ key: String, amount: Double) -> MasalMouth {
+        let base: Double
+        let width: Width
+        switch key.uppercased() {
+        case "MBP", "REST", "SIL", "SP", "SILENCE": return .closed
+        case "AA", "AH", "A": (base, width) = (0.96, .medium)
+        case "OH", "OW", "O", "OU": (base, width) = (0.71, .narrow)
+        case "U", "UW", "W", "UU", "UO": (base, width) = (0.49, .narrow)
+        case "EE", "EH", "E": (base, width) = (0.64, .wide)
+        case "II", "IY", "I", "IH": (base, width) = (0.34, .wide)
+        case "FV", "F", "V": (base, width) = (0.23, .wide)
+        case "SZ", "S", "Z", "CH", "SH", "JH": (base, width) = (0.35, .medium)
+        case "TD": (base, width) = (0.31, .wide)
+        case "KG": (base, width) = (0.45, .medium)
+        case "L": (base, width) = (0.37, .medium)
+        case "H": (base, width) = (0.54, .medium)
+        default: (base, width) = (0.40, .medium)
+        }
+        return .init(aperture: base * min(1, max(0, amount)), width: width)
+    }
+}

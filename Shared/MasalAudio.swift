@@ -1,0 +1,241 @@
+import AVFAudio
+import Foundation
+
+/// Maintained solely by the input tap; no main-thread allocation or lock in the PCM math.
+private final class MicResampler: @unchecked Sendable {
+    private let step: Double
+    private var previous: Float?
+    private var untilNext = 0.0
+
+    init(rate: Double) { step = rate / 16_000 }
+
+    func samples(_ buffer: AVAudioPCMBuffer) -> [Int16] {
+        guard let channel = buffer.floatChannelData else { return [] }
+        let frames = Int(buffer.frameLength)
+        let channels = Int(buffer.format.channelCount)
+        guard channels > 0, frames > 0 else { return [] }
+        var result = [Int16]()
+        result.reserveCapacity(Int(Double(frames) / step) + 2)
+        func emit(_ raw: Float) {
+            let bounded = raw.isFinite ? max(-1, min(1, raw)) : 0
+            result.append(Int16((bounded * 32767).rounded()))
+        }
+        for i in 0..<frames {
+            var x: Float = 0
+            for c in 0..<channels {
+                x += buffer.format.isInterleaved ? channel[0][i * channels + c] : channel[c][i]
+            }
+            x /= Float(channels)
+            if let prior = previous {
+                while untilNext <= 1 {
+                    emit(prior + (x - prior) * Float(untilNext))
+                    untilNext += step
+                }
+                untilNext -= 1
+            } else {
+                emit(x)
+                untilNext = step
+            }
+            previous = x
+        }
+        return result
+    }
+}
+
+struct MasalSpeechGate {
+    enum Event { case none, began, complete(Data) }
+    private let preRoll = 4_000 // 250 ms @ 16k.
+    private var leading = [Int16]()
+    private var speech = [Int16]()
+    private var hot = 0
+    private var quiet = 0
+    private var active = false
+
+    mutating func accept(_ pcm: [Int16], speaking: Bool) -> Event {
+        guard !pcm.isEmpty else { return .none }
+        let sum = pcm.reduce(0.0) { total, value in
+            let v = Double(value) / 32768.0
+            return total + v * v
+        }
+        let loud = sqrt(sum / Double(pcm.count)) >= (speaking ? 0.024 : 0.013)
+        if !active {
+            leading.append(contentsOf: pcm)
+            if leading.count > preRoll { leading.removeFirst(leading.count - preRoll) }
+            hot = loud ? hot + pcm.count : 0
+            if hot >= 2_080 {
+                active = true
+                speech = leading
+                leading.removeAll(keepingCapacity: true)
+                quiet = 0
+                return .began
+            }
+            return .none
+        }
+        speech.append(contentsOf: pcm)
+        quiet = loud ? 0 : quiet + pcm.count
+        if quiet >= 11_520 || speech.count >= 297_600 {
+            let end = min(297_600, speech.count - max(0, quiet - 2_080))
+            let body = MasalWAV.encode(speech.prefix(end))
+            self = MasalSpeechGate()
+            return .complete(body)
+        }
+        return .none
+    }
+}
+
+enum MasalWAV {
+    static func encode(_ pcm: ArraySlice<Int16>) -> Data {
+        var data = Data()
+        data.reserveCapacity(44 + pcm.count * 2)
+        func word<T: FixedWidthInteger>(_ inValue: T) {
+            var v = inValue.littleEndian
+            withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: "RIFF".utf8)
+        word(UInt32(36 + pcm.count * 2))
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        word(UInt32(16))
+        word(UInt16(1))
+        word(UInt16(1))
+        word(UInt32(16_000))
+        word(UInt32(32_000))
+        word(UInt16(2))
+        word(UInt16(16))
+        data.append(contentsOf: "data".utf8)
+        word(UInt32(pcm.count * 2))
+        for v in pcm { word(v) }
+        return data
+    }
+
+    enum Failure: Error { case malformed }
+
+    static func decode(_ data: Data, output: AVAudioFormat) throws -> AVAudioPCMBuffer {
+        let bytes = [UInt8](data)
+        func tag(_ offset: Int, _ name: String) -> Bool {
+            guard offset + 4 <= bytes.count else { return false }
+            return bytes[offset..<offset + 4].elementsEqual(name.utf8)
+        }
+        func w16(_ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 }
+        func w32(_ at: Int) -> Int { w16(at) | w16(at + 2) << 16 }
+        guard bytes.count >= 44, tag(0, "RIFF"), tag(8, "WAVE"), w32(4) == bytes.count - 8 else {
+            throw Failure.malformed
+        }
+        var p = 12
+        var rate = 0
+        var pcm: Range<Int>?
+        while p + 8 <= bytes.count {
+            let n = w32(p + 4)
+            let start = p + 8
+            guard n <= bytes.count - start else { throw Failure.malformed }
+            if tag(p, "fmt ") {
+                guard n >= 16, w16(start) == 1, w16(start + 2) == 1, w16(start + 14) == 16 else { throw Failure.malformed }
+                rate = w32(start + 4)
+            } else if tag(p, "data") {
+                guard pcm == nil, n % 2 == 0 else { throw Failure.malformed }
+                pcm = start..<start + n
+            }
+            p = start + n + (n & 1)
+        }
+        guard let pcm, (8_000...48_000).contains(rate),
+              pcm.count >= 2, pcm.count <= 2 * 45 * rate else { throw Failure.malformed }
+        let samples = pcm.count / 2
+        let frameCount = Int((Double(samples) * output.sampleRate / Double(rate)).rounded())
+        guard frameCount > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(frameCount)),
+              let out = buffer.floatChannelData else { throw Failure.malformed }
+        buffer.frameLength = AVAudioFrameCount(frameCount)
+        func value(_ idx: Int) -> Float { Float(Int16(bitPattern: UInt16(w16(pcm.lowerBound + 2 * idx)))) / 32768 }
+        for i in 0..<frameCount {
+            let x = min(Double(samples - 1), Double(i) * Double(rate) / output.sampleRate)
+            let a = Int(x)
+            let ratio = Float(x - Double(a))
+            let first = value(a)
+            out[0][i] = first + (value(min(a + 1, samples - 1)) - first) * ratio
+        }
+        return buffer
+    }
+}
+
+@MainActor final class MasalVoiceAudio {
+    enum Failure: Error { case inputUnavailable, playbackUnavailable }
+    private var engine: AVAudioEngine?
+    private var playback: AVAudioPlayerNode?
+    private var playbackFormat: AVAudioFormat?
+    private var ownsSession = false
+
+    var isPlaying: Bool { playback?.isPlaying ?? false }
+    var elapsed: Double? {
+        guard let playback, playback.isPlaying,
+              let render = playback.lastRenderTime, let clock = playback.playerTime(forNodeTime: render),
+              clock.sampleRate > 0 else { return nil }
+        return max(0, Double(clock.sampleTime) / clock.sampleRate)
+    }
+
+    func start(input: @escaping @MainActor ([Int16]) -> Void) throws {
+        stop()
+        let session = AVAudioSession.sharedInstance()
+        #if os(iOS)
+        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
+        #else
+        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [])
+        #endif
+        try session.setActive(true)
+        ownsSession = true
+        do {
+            let engine = AVAudioEngine()
+            let node = engine.inputNode
+            // Don't silently fall back to echo-driven false interruptions.
+            try node.setVoiceProcessingEnabled(true)
+            let inputFormat = node.outputFormat(forBus: 0)
+            guard inputFormat.sampleRate >= 8_000, inputFormat.channelCount > 0,
+                  inputFormat.commonFormat == .pcmFormatFloat32,
+                  let playbackFormat = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)
+            else { throw Failure.inputUnavailable }
+            let playback = AVAudioPlayerNode()
+            engine.attach(playback)
+            engine.connect(playback, to: engine.mainMixerNode, format: playbackFormat)
+            let resampler = MicResampler(rate: inputFormat.sampleRate)
+            node.installTap(onBus: 0, bufferSize: 1_024, format: nil) { buffer, _ in
+                let ready = resampler.samples(buffer)
+                if !ready.isEmpty {
+                    DispatchQueue.main.async { input(ready) }
+                }
+            }
+            self.engine = engine
+            self.playback = playback
+            self.playbackFormat = playbackFormat
+            engine.prepare()
+            try engine.start()
+        } catch {
+            stop()
+            throw error
+        }
+    }
+
+    func play(_ bytes: Data, finished: @escaping @MainActor () -> Void) throws {
+        guard let playback, let playbackFormat, engine?.isRunning == true else { throw Failure.playbackUnavailable }
+        let buffer = try MasalWAV.decode(bytes, output: playbackFormat)
+        playback.stop()
+        playback.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { _ in
+            DispatchQueue.main.async { finished() }
+        }
+        playback.play()
+    }
+
+    func stopSpeech() { playback?.stop() }
+
+    func stop() {
+        playback?.stop()
+        if let engine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        engine = nil
+        playback = nil
+        playbackFormat = nil
+        if ownsSession {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            ownsSession = false
+        }
+    }
+}

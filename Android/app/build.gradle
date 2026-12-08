@@ -1,4 +1,14 @@
 plugins { id 'com.android.application' version '8.9.2' }
+
+def v4Sources = rootProject.file('../Assets/Animations/V4')
+// Existing APK project sources retain their approved neutral fallback.
+def stageV4 = tasks.register('stageMasalV4', Sync) {
+    from(v4Sources) {
+        include '*.mp4', 'manifest.json'
+        into 'Expressions/V4'
+    }
+    into layout.buildDirectory.dir('generated/masal-v4')
+}
 android {
     namespace 'app.masal.android'
     compileSdk 35
@@ -10,9 +20,18 @@ android {
         versionName '0.1.0'
     }
     sourceSets { main { assets.srcDirs += [rootProject.file('../Masal/Media')] } }
-    androidResources { noCompress += ['wav'] }
+    androidResources { noCompress += ['wav','mp4'] }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+
+// Android plugin sourceSets accepts a directory provider; preBuild ensures it is staged.
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/masal-v4'))
+tasks.matching { it.name == 'preBuild' }.configureEach { it.dependsOn(stageV4) }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

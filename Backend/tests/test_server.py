@@ -4,9 +4,12 @@ import json
 import unittest
 import wave
 import threading
+import tempfile
+from pathlib import Path
 import urllib.error
 import urllib.request
-from masal_server import Avatar, OPENING, InputError, server
+from github_jobs import Issue
+from masal_server import ProviderError, Avatar, OPENING, MODE_QUESTION, LocalProjectHandoffs, InputError, server
 
 def voice(frames=3200, rate=16000):
     buf = io.BytesIO()
@@ -55,6 +58,86 @@ class Flow(unittest.TestCase):
         for data in ('%%',b64(b'not wav'),b64(voice(rate=44100))):
             with self.assertRaises(InputError):
                 self.app.turn(self.id,data)
+
+    def test_repeated_generation_is_ignored(self):
+        self.app.turn(self.id,b64(voice()),8)
+        duplicate = self.app.turn(self.id,b64(voice()),8)
+        older = self.app.turn(self.id,b64(voice()),7)
+        self.assertIsNone(duplicate['audio_wav'])
+        self.assertIsNone(older['audio_wav'])
+        self.assertEqual(len(self.calls),1)
+
+    def test_stale_response_does_not_pollute_history(self):
+        entered=threading.Event()
+        resume=threading.Event()
+        def answer(text,history):
+            if not entered.is_set():
+                entered.set()
+                self.assertTrue(resume.wait(2))
+            self.calls.append((text,history))
+            return {'text':'Yanıt', 'expression':'neutral'}
+        self.app.answer=answer
+        old=[]
+        worker=threading.Thread(target=lambda:old.append(self.app.turn(self.id,b64(voice()),1)))
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        self.app.turn(self.id,b64(voice()),2)
+        resume.set()
+        worker.join(2)
+        self.assertIsNone(old[0]['audio_wav'])
+        self.app.turn(self.id,b64(voice()),3)
+        self.assertEqual(len(self.calls[-1][1]),2)
+
+    def test_claude_choice_is_local_not_a_second_provider(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.app.handoffs=LocalProjectHandoffs(Path(d))
+            self.assertEqual(self.app.opening()['text'],OPENING+MODE_QUESTION)
+            self.text="Claude'u seç"
+            self.assertIsNone(self.app.turn(self.id,b64(voice()))['action'])
+            self.text="PackLab: halka eşleşmesini test et."
+            action=self.app.turn(self.id,b64(voice()))['action']
+            self.assertEqual(action['type'],'local_project_draft')
+            self.assertIn(self.text,(Path(d)/action['filename']).read_text())
+            self.assertEqual(self.calls,[])
+
+    def test_github_issue_previews_before_write_and_channel_retries_without_duplicates(self):
+        seen=[]
+        class Channel:
+            def project(self,t): return "PackLab" if "PackLab" in t else None
+            def public(self,p): return True
+            def create(self,p,request,job):
+                seen.append(("issue",p,request,job))
+                return Issue(17,"https://github.com/owner/PackLab/issues/17","a"*64)
+            def send(self,p,issue,job):
+                self.jobs=job
+                seen.append(("channel",p,issue.url,job))
+                if len(seen)==2: raise ProviderError("channel unavailable")
+            def status(self,p,job): return "Claude görev üzerinde çalışıyor."
+        self.app.channels=Channel()
+        self.text="Claude için PackLab eşleşme testini düzelt."
+        r=self.app.turn(self.id,b64(voice()),1)
+        self.assertIn("herkese açık",r["text"])
+        self.assertEqual(seen,[])
+        self.text="Başlat"
+        r=self.app.turn(self.id,b64(voice()),2)
+        self.assertIn("17 açıldı",r["text"])
+        r=self.app.turn(self.id,b64(voice()),3)
+        self.assertIn("ilettim",r["text"])
+        self.assertEqual([x[0] for x in seen],["issue","channel","channel"])
+        self.assertEqual(seen[1][3],seen[2][3])
+        self.assertEqual(seen[1][2],"https://github.com/owner/PackLab/issues/17")
+        self.assertEqual(self.calls,[])
+
+    def test_cancel_never_opens_github_issue(self):
+        class Channel:
+            def project(self,t):return "PackLab"
+            def public(self,p):return False
+            def create(self,*x):raise AssertionError("Canceled request must not be published")
+        self.app.channels=Channel()
+        self.text="Claude için PackLab'i incele."
+        self.app.turn(self.id,b64(voice()),1)
+        self.text="Vazgeç"
+        self.assertIn("göndermedim",self.app.turn(self.id,b64(voice()),2)['text'])
 
     def test_opening_contract(self):
         self.assertEqual(self.app.opening()['text'],OPENING)

@@ -5,7 +5,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>Masal</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Masal, yüzüne dokunduğunda konuşmanı yerel olarak algılamak için mikrofonu kullanır.</string>
+	<string>Masal ön planda açıkken konuşmanı algılamak ve sesli yanıt vermek için mikrofonu kullanır.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Masal, özel ağdaki Windows konuşma hizmetine bağlanır.</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>

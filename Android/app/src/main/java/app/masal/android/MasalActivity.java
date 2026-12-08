@@ -2,205 +2,506 @@ package app.masal.android;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.AssetFileDescriptor;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
+import android.database.Cursor;
 import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioRecord;
+import android.media.AudioFocusRequest;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.media.MediaDataSource;
 import android.media.MediaPlayer;
-import android.media.MediaRecorder;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
-import android.util.Log;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.ContactsContract;
+import android.text.InputType;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
 import android.view.WindowInsetsController;
-import java.io.InputStream;
-import java.util.Locale;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import org.json.JSONObject;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import javax.net.ssl.HttpsURLConnection;
 
 public final class MasalActivity extends Activity {
-    private enum Phase { IDLE, LISTENING, SPEAKING }
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Bitmap[] frames = new Bitmap[90];
-    private volatile int take;
-    private Phase phase = Phase.IDLE;
-    private MediaPlayer player;
-    private Face face;
-    private boolean resumed;
-    private boolean assetsReady;
-    private final long clockStart = SystemClock.elapsedRealtime();
+    private static final int ASK_MIC = 9, PICK_CONTACT = 10;
+    private final ExecutorService microphone = Executors.newSingleThreadExecutor();
+    private final ExecutorService api = Executors.newFixedThreadPool(2);
+    private final ExecutorService cancels = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ReplyGeneration turns = new ReplyGeneration();
+    private final AudioAttributes voiceAttributes = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+    private FaceDisplay face;
+    private PrivateSetup setup;
+    private PrivateSetup.Settings settings;
+    private VoiceTransport transport;
+    private VoiceTransport.Call request;
+    private Future<?> requestJob;
+    private LiveInput listening;
+    private long captureSerial;
+    private long currentTurn;
+    private AudioManager audio;
+    private AudioFocusRequest focus;
+    private int oldMode = AudioManager.MODE_NORMAL;
+    private boolean modeChanged, speakerSelected, focusHeld;
+    private MediaPlayer output;
+    // Read by the mic worker; application state otherwise lives on the main thread.
+    private volatile boolean speaking;
+    private boolean resumed, prompted, didWarnSetup, manualMute, opened;
+    private AlertDialog settingsDialog;
+    private EditText contactField;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        face = new Face();
+        audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(voiceAttributes)
+            .setOnAudioFocusChangeListener(this::onFocusChange, ui)
+            .build();
+        setup = new PrivateSetup(this);
+        try { settings = setup.load(); } catch (Exception ignored) { settings = null; }
+        face = new FaceDisplay(this);
         setContentView(face);
-        worker.submit(() -> {
-            boolean complete = true;
-            for (int i = 0; i < frames.length; i++) {
-                try (InputStream in = getAssets().open(String.format(Locale.US, "Reply/%03d.jpg", i))) {
-                    frames[i] = BitmapFactory.decodeStream(in);
-                    complete &= frames[i] != null;
-                } catch (Exception e) {
-                    Log.e("Masal", "Cannot load frame " + i, e);
-                    complete = false;
-                }
+        face.setOnLongClickListener(v -> { showSettings(false); return true; });
+        face.setOnClickListener(v -> {
+            if (settings == null) { showSettings(false); return; }
+            if (!hasMic()) { askMic(); return; }
+            manualMute = !manualMute;
+            if (manualMute) {
+                stopForeground();
+                face.setContentDescription("Masal, mikrofon kapalı. Açmak için dokun.");
             }
-            final boolean ready = complete;
-            runOnUiThread(() -> { assetsReady = ready; face.invalidate(); });
+            else startForeground();
         });
     }
 
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) controller.hide(WindowInsets.Type.systemBars());
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(5894);
-        }
-        face.invalidate();
+        immersive();
+        face.setActive(true);
+        if (settings == null && !didWarnSetup) {
+            didWarnSetup = true;
+            showSettings(false);
+        } else startForeground();
     }
 
-    @Override protected void onPause() { resumed = false; reset(); super.onPause(); }
-    @Override protected void onDestroy() { worker.shutdownNow(); super.onDestroy(); }
+    @Override protected void onPause() {
+        resumed = false;
+        stopForeground();
+        face.setActive(false);
+        super.onPause();
+    }
 
-    private void tap() {
-        if (!resumed || !assetsReady) return;
-        if (phase == Phase.LISTENING) { play(); return; }
-        if (phase == Phase.SPEAKING) { reset(); return; }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 9);
+    @Override protected void onDestroy() {
+        stopForeground();
+        microphone.shutdownNow();
+        api.shutdownNow();
+        cancels.shutdown();
+        ui.removeCallbacksAndMessages(null);
+        face.release();
+        super.onDestroy();
+    }
+
+    private void immersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    private boolean hasMic() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askMic() {
+        prompted = true;
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, ASK_MIC);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] result) {
+        super.onRequestPermissionsResult(code, p, result);
+        if (code == ASK_MIC && result.length > 0 && result[0] == PackageManager.PERMISSION_GRANTED) {
+            ui.post(this::startForeground);
+        } else if (code == ASK_MIC) {
+            face.setContentDescription("Masal. Mikrofon izni yok. Yeniden denemek için dokun.");
+        }
+    }
+
+    private void startForeground() {
+        if (!resumed || settings == null || manualMute || settingsDialog != null || listening != null) return;
+        if (!hasMic()) {
+            if (!prompted) askMic();
             return;
         }
-        listen();
-    }
-
-    @Override public void onRequestPermissionsResult(int requestCode, String[] p, int[] result) {
-        super.onRequestPermissionsResult(requestCode, p, result);
-        if (requestCode == 9 && result.length > 0 && result[0] == PackageManager.PERMISSION_GRANTED) {
-            face.post(() -> { if (resumed && phase == Phase.IDLE) listen(); });
-        }
-    }
-
-    private void listen() {
-        final int token = ++take;
-        phase = Phase.LISTENING;
-        face.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        face.invalidate();
-        worker.submit(() -> {
-            AudioRecord recorder = null;
-            boolean reply = false;
-            try {
-                int rate = 16000;
-                int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                if (min < 1) throw new IllegalStateException("No supported input");
-                recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 4096));
-                if (token != take || Thread.currentThread().isInterrupted()) return;
-                recorder.startRecording();
-                short[] b = new short[1024];
-                long start = SystemClock.elapsedRealtime();
-                long onset = -1, last = -1;
-                while (token == take && !Thread.currentThread().isInterrupted()) {
-                    int count = recorder.read(b, 0, b.length);
-                    if (count < 0) throw new IllegalStateException("Input interrupted");
-                    long t = SystemClock.elapsedRealtime() - start;
-                    if (count > 0 && t > 280) {
-                        double power = 0;
-                        for (int i = 0; i < count; i++) power += (double)b[i] * b[i];
-                        double rms = Math.sqrt(power/count)/32768.;
-                        if (rms > .0112) {
-                            if (onset < 0) onset = t;
-                            if (last >= 0 || t - onset >= 150) last = t;
-                        } else onset = -1;
-                    }
-                    if (last >= 0 && t - last >= 850) { reply = true; break; }
-                    if (t >= 9000) { reply = last >= 0; break; }
-                }
-            } catch (Exception e) {
-                Log.w("Masal", "Microphone unavailable", e);
-            } finally {
-                if (recorder != null) {
-                    if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop();
-                    recorder.release();
-                }
+        try {
+            transport = new VoiceTransport(settings);
+            oldMode = audio.getMode();
+            if (oldMode != AudioManager.MODE_IN_COMMUNICATION) {
+                audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                modeChanged = audio.getMode() == AudioManager.MODE_IN_COMMUNICATION;
             }
-            final boolean heard = reply;
-            runOnUiThread(() -> {
-                if (token != take || !resumed || phase != Phase.LISTENING) return;
-                if (heard) play(); else reset();
-            });
+            preferSpeaker();
+        } catch (Exception e) {
+            fail("Masal bağlantısı başlatılamadı.");
+            return;
+        }
+        opened = false;
+        final long capture = ++captureSerial;
+        listening = new LiveInput(new LiveInput.Events() {
+            @Override public void ready(boolean aecActive) {
+                ui.post(() -> {
+                    if (!takingInput(capture)) return;
+                    // VOICE_COMMUNICATION may already have processing even when an explicit
+                    // AcousticEchoCanceler effect isn't exposed. The gate is stricter then.
+                    showListening();
+                    if (!opened) {
+                        opened = true;
+                        fetch(null, turns.next());
+                    }
+                });
+            }
+            @Override public void began() {
+                ui.post(() -> {
+                    if (!takingInput(capture)) return;
+                    // Invalidate reply and queued actions before stopping the current audio.
+                    currentTurn = turns.next();
+                    cancelRequest();
+                    stopSound();
+                    showListening();
+                });
+            }
+            @Override public void discarded() {
+                ui.post(() -> { if (takingInput(capture)) showListening(); });
+            }
+            @Override public void audioReady(byte[] wav) {
+                ui.post(() -> {
+                    if (takingInput(capture) && turns.owns(currentTurn)) {
+                        fetch(wav, currentTurn);
+                    }
+                });
+            }
+            @Override public void failed() {
+                ui.post(() -> {
+                    if (!takingInput(capture)) return;
+                    stopForeground();
+                    manualMute = true;
+                    fail("Mikrofon başlatılamadı. Yeniden denemek için dokun.");
+                });
+            }
+        }, () -> speaking);
+        microphone.execute(listening);
+    }
+
+    private boolean takingInput(long capture) {
+        return resumed && listening != null && captureSerial == capture && !manualMute;
+    }
+
+    private void fetch(byte[] wav, long ticket) {
+        if (!resumed || transport == null || !turns.owns(ticket)) return;
+        cancelRequest();
+        VoiceTransport service = transport;
+        request = new VoiceTransport.Call();
+        VoiceTransport.Call q = request;
+        face.showMotion(wav == null ? "speech_ready" : "thinking");
+        requestJob = api.submit(() -> {
+            try {
+                VoiceTransport.Reply reply = wav == null ? service.opening(q) : service.turn(q, wav, ticket);
+                ui.post(() -> {
+                    if (!resumed || !turns.owns(ticket) || request != q) return;
+                    request = null;
+                    requestJob = null;
+                    if (reply.audio != null && reply.audio.length > 44) play(reply, ticket, wav == null);
+                    else showListening(); // never issue a device action on a silent/error response
+                });
+            } catch (Exception ignored) {
+                ui.post(() -> {
+                    if (!resumed || !turns.owns(ticket) || request != q) return;
+                    request = null;
+                    requestJob = null;
+                    fail("Masal Windows sunucusuna ulaşamadı. Ayarlar için uzun bas.");
+                });
+            }
         });
     }
 
-    private void play() {
-        final int token = ++take;
-        phase = Phase.SPEAKING;
-        face.invalidate();
-        // Wait behind the microphone task so input is closed before playback.
-        worker.submit(() -> runOnUiThread(() -> { if (resumed && token == take) startPlayer(); }));
+    private void cancelRequest() {
+        if (request != null) {
+            HttpsURLConnection active = request.cancel();
+            if (active != null && !cancels.isShutdown()) cancels.execute(active::disconnect);
+            request = null;
+        }
+        if (requestJob != null) { requestJob.cancel(true); requestJob = null; }
     }
 
-    private void startPlayer() {
-        try (AssetFileDescriptor fd = getAssets().openFd("reply.wav")) {
+    private void play(VoiceTransport.Reply reply, long ticket, boolean greeting) {
+        stopSound();
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            fail("Yanıt için ses çıkışı açılamadı.");
+            return;
+        }
+        focusHeld = true;
+        try {
             MediaPlayer p = new MediaPlayer();
-            player = p;
-            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-            p.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
-            p.setOnPreparedListener(current -> { if (player == current && resumed) current.start(); });
-            p.setOnCompletionListener(current -> { if (player == current) reset(); });
-            p.setOnErrorListener((current, what, extra) -> { if (player == current) reset(); return true; });
+            output = p;
+            p.setAudioAttributes(voiceAttributes);
+            p.setDataSource(new BytesSource(reply.audio));
+            p.setOnPreparedListener(current -> {
+                if (!resumed || !turns.owns(ticket) || output != current) return;
+                try {
+                    face.startSpeech(current, reply);
+                    speaking = true;
+                    current.start();
+                } catch (RuntimeException e) {
+                    stopSound();
+                    fail("Yanıt oynatılamadı.");
+                }
+            });
+            p.setOnCompletionListener(current -> {
+                if (output != current || !turns.owns(ticket)) return;
+                stopSound();
+                if (isDial(reply.action) && resumed) {
+                    dialPinned(ticket);
+                } else {
+                    String gesture = greeting ? "smile_wink" : FaceDisplay.expressionClip(reply.expression);
+                    if (gesture == null) showListening();
+                    else {
+                        face.showMotion(gesture);
+                        ui.postDelayed(() -> {
+                            if (resumed && turns.owns(ticket) && output == null) showListening();
+                        }, 3000);
+                    }
+                }
+            });
+            p.setOnErrorListener((current, what, extra) -> {
+                if (output == current) {
+                    stopSound();
+                    fail("Yanıt oynatılamadı.");
+                }
+                return true;
+            });
             p.prepareAsync();
-        } catch (Exception e) {
-            Log.e("Masal", "Reply playback failed", e);
-            reset();
+        } catch (RuntimeException e) {
+            stopSound();
+            fail("Yanıt oynatılamadı.");
         }
     }
 
-    private void reset() {
-        ++take;
-        phase = Phase.IDLE;
-        if (player != null) { player.release(); player = null; }
-        if (face != null) face.invalidate();
+    private void onFocusChange(int change) {
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            if (output != null) {
+                turns.cancel(); // an interrupted spoken confirmation cannot lead to a call
+                stopSound();
+                showListening();
+            }
+        }
     }
 
-    private final class Face extends View {
-        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private final RectF dest = new RectF();
-        Face() {
-            super(MasalActivity.this);
-            setContentDescription("Masal. Konuşmak için dokun.");
-            setOnClickListener(v -> tap());
+    private void stopSound() {
+        speaking = false;
+        face.stopSpeech();
+        if (output != null) {
+            MediaPlayer p = output;
+            output = null;
+            p.release();
         }
-        @Override protected void onDraw(Canvas c) {
-            super.onDraw(c);
-            c.drawColor(0xff000000);
-            int i = 0;
-            if (phase == Phase.SPEAKING && player != null) {
-                try { if (player.isPlaying()) i = Math.min(89, player.getCurrentPosition()*30/1000); }
-                catch (IllegalStateException ignored) {}
-            } else if (phase != Phase.SPEAKING) {
-                int t = (int)((SystemClock.elapsedRealtime()-clockStart)%4200);
-                if (t >= 2000 && t < 2400) i = 72+(t-2000)*30/1000;
-            }
-            Bitmap b = assetsReady ? frames[i] : null;
-            if (b != null) {
-                float side = Math.min(getWidth(), getHeight())*(phase == Phase.LISTENING ? 1.035f : 1f);
-                float x = (getWidth()-side)/2, y = (getHeight()-side)/2;
-                dest.set(x,y,x+side,y+side);
-                c.drawBitmap(b,null,dest,paint);
-            }
-            if (resumed && assetsReady) postInvalidateDelayed(1000/30);
+        if (focusHeld) { focusHeld = false; audio.abandonAudioFocusRequest(focus); }
+    }
+
+    private void stopForeground() {
+        turns.cancel();
+        ++captureSerial;
+        if (listening != null) { listening.stop(); listening = null; }
+        cancelRequest();
+        stopSound();
+        transport = null;
+        face.showMotion(null);
+        if (speakerSelected && Build.VERSION.SDK_INT >= 31) {
+            audio.clearCommunicationDevice();
+            speakerSelected = false;
         }
+        if (modeChanged) {
+            if (audio.getMode() == AudioManager.MODE_IN_COMMUNICATION) audio.setMode(oldMode);
+            modeChanged = false;
+        }
+        face.setContentDescription("Masal. Ayarlar için uzun bas.");
+    }
+
+    private void preferSpeaker() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        try {
+            AudioDeviceInfo current = audio.getCommunicationDevice();
+            if (current != null && current.getType() != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) return;
+            for (AudioDeviceInfo option : audio.getAvailableCommunicationDevices()) {
+                int type = option.getType();
+                // Never force speaker over a paired/wired audio route.
+                if (type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                        && type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return;
+            }
+            for (AudioDeviceInfo option : audio.getAvailableCommunicationDevices()) {
+                if (option.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                    speakerSelected = audio.setCommunicationDevice(option);
+                    return;
+                }
+            }
+        } catch (RuntimeException ignored) {}
+    }
+
+    private void showListening() {
+        face.setContentDescription("Masal dinliyor. Ayarlar için uzun bas.");
+        face.showMotion("listening");
+    }
+
+    private void fail(String message) {
+        face.setContentDescription(message);
+        face.showMotion(null);
+        face.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    private static boolean isDial(JSONObject act) {
+        return act != null && "dial_contact".equals(act.optString("type"))
+                && "karıcım".equals(act.optString("alias"));
+    }
+
+    private void dialPinned(long ticket) {
+        if (!resumed || !turns.owns(ticket) || settings == null) return;
+        String number = settings.number; // the only number recognized by this action
+        if (number.isEmpty()) {
+            showSettings(true);
+            return;
+        }
+        showListening();
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)));
+        } catch (RuntimeException e) {
+            fail("Telefonun arama ekranı açılamadı.");
+        }
+    }
+
+    private void showSettings(boolean missingNumber) {
+        if (settingsDialog != null) return;
+        stopForeground();
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(22 * getResources().getDisplayMetrics().density);
+        view.setPadding(pad, pad / 2, pad, pad / 2);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(view);
+        PrivateSetup.Settings now = settings;
+        EditText server = field(view, "HTTPS sunucu adresi", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
+                now == null ? "" : now.server.toString());
+        EditText token = field(view, "Erişim anahtarı", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                now == null ? "" : now.token);
+        EditText pin = field(view, "Sertifika SHA-256 (gerekiyorsa)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                now == null ? "" : now.pin);
+        EditText contact = field(view, "Karıcım telefon numarası", InputType.TYPE_CLASS_PHONE,
+                now == null ? "" : now.number);
+        contactField = contact;
+        Button pick = new Button(this);
+        pick.setText("Rehberden bir telefon seç");
+        pick.setOnClickListener(v -> {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), PICK_CONTACT);
+            } catch (RuntimeException e) {
+                contact.setError("Telefonu elle girebilirsin.");
+            }
+        });
+        view.addView(pick);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+            .setTitle("MASAL özel bağlantı ayarları")
+            .setMessage(missingNumber
+                ? "Karıcım henüz eşleşmemiş. Kaydet, ardından arama komutunu yeniden söyle."
+                : "Ayarlar yalnız bu telefonda saklanır. Ses, ön plandayken özel sunucuna gönderilir.")
+            .setView(scroll)
+            .setNegativeButton("İptal", null)
+            .setPositiveButton("Kaydet", null).create();
+        settingsDialog = dlg;
+        dlg.setOnDismissListener(d -> {
+            settingsDialog = null;
+            contactField = null;
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            immersive();
+            if (resumed) startForeground();
+        });
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if (dlg.getWindow() != null) dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dlg.show();
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                PrivateSetup.Settings next = new PrivateSetup.Settings(server.getText().toString(),
+                    token.getText().toString(), pin.getText().toString(), contact.getText().toString());
+                setup.save(next);
+                settings = next;
+                manualMute = false;
+                dlg.dismiss();
+            } catch (IllegalArgumentException e) { server.setError(e.getMessage()); }
+            catch (Exception e) { server.setError("Ayarlar güvenli olarak kaydedilemedi."); }
+        });
+    }
+
+    private EditText field(LinearLayout parent, String hint, int type, String text) {
+        EditText field = new EditText((Context) this);
+        field.setSingleLine(true);
+        field.setInputType(type);
+        field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        field.setHint(hint);
+        field.setText(text);
+        parent.addView(field);
+        return field;
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_CONTACT || resultCode != RESULT_OK || data == null || contactField == null) return;
+        Uri chosen = data.getData();
+        if (chosen == null || !"content".equals(chosen.getScheme())) return;
+        try (Cursor cursor = getContentResolver().query(chosen,
+                new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                contactField.setText(cursor.getString(0)); // query only the returned number, not the complete address book
+                return;
+            }
+        } catch (RuntimeException ignored) {}
+        contactField.setError("Numara okunamadı; elle girebilirsin.");
+    }
+
+    private static final class BytesSource extends MediaDataSource {
+        private final byte[] value;
+        BytesSource(byte[] value) { this.value = value; }
+        @Override public int readAt(long pos, byte[] dest, int offset, int size) {
+            if (size == 0) return 0;
+            if (pos < 0 || pos >= value.length) return -1;
+            int n = Math.min(size, value.length - (int)pos);
+            System.arraycopy(value, (int)pos, dest, offset, n);
+            return n;
+        }
+        @Override public long getSize() { return value.length; }
+        @Override public void close() {}
     }
 }

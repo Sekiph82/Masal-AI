@@ -9,14 +9,20 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
 import java.util.UUID;
 import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 
 /** Private MASAL server protocol. Call off the UI thread; no credentials in source. */
 final class VoiceTransport {
     static final class Reply {
-        final String text;
-        final String expression;
+        final String text, expression;
         final byte[] audio;
         final JSONArray visemes;
         final JSONObject action;
@@ -28,26 +34,41 @@ final class VoiceTransport {
             action = data.optJSONObject("action");
         }
     }
+    static final class Call {
+        private volatile HttpsURLConnection connection;
+        private volatile boolean stopped;
+        synchronized boolean install(HttpsURLConnection c) {
+            if (stopped) return false;
+            connection = c;
+            return true;
+        }
+        synchronized HttpsURLConnection cancel() {
+            stopped = true;
+            return connection; // disconnect on the IO cancellation executor, not on the UI thread
+        }
+    }
     private final URI server;
     private final String token;
+    private final SSLSocketFactory pinnedFactory;
     private final String sessionId = UUID.randomUUID().toString();
-    VoiceTransport(URI server, String token) {
-        if (!"https".equals(server.getScheme()) || server.getHost() == null
-            || server.getUserInfo() != null || server.getFragment() != null
-            || server.getQuery() != null || token.length() < 32) throw new IllegalArgumentException();
-        this.server = server;
-        this.token = token;
+
+    VoiceTransport(PrivateSetup.Settings settings) throws Exception {
+        this.server = settings.server;
+        this.token = settings.token;
+        this.pinnedFactory = settings.pin.isEmpty() ? null : pinnedFactory(settings.pin);
     }
-    Reply opening() throws Exception { return post("opening", new JSONObject()); }
-    Reply turn(byte[] pcmWav) throws Exception {
+    Reply opening(Call c) throws Exception { return post(c, "opening", new JSONObject()); }
+    Reply turn(Call c, byte[] pcmWav, long generation) throws Exception {
         if (pcmWav.length <= 44 || pcmWav.length > 640100) throw new IllegalArgumentException();
-        return post("turn", new JSONObject().put("session", sessionId)
+        return post(c, "turn", new JSONObject().put("session", sessionId).put("generation", generation)
             .put("audio_wav", Base64.encodeToString(pcmWav, Base64.NO_WRAP)));
     }
-    private Reply post(String path, JSONObject body) throws Exception {
+    private Reply post(Call call, String path, JSONObject body) throws Exception {
         HttpsURLConnection c = (HttpsURLConnection) server.resolve("/v1/" + path).toURL().openConnection();
+        if (!call.install(c)) throw new IOException("Cancelled");
         try {
-            c.setConnectTimeout(10000);
+            if (pinnedFactory != null) c.setSSLSocketFactory(pinnedFactory);
+            c.setConnectTimeout(8000);
             c.setReadTimeout(65000);
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod("POST");
@@ -67,5 +88,31 @@ final class VoiceTransport {
                 return new Reply(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
             }
         } finally { c.disconnect(); }
+    }
+
+    // Optional fingerprint is an out-of-band match to the exact leaf certificate.
+    // Keep HTTPS's default hostname verification (the SAN must match the server URL).
+    private static SSLSocketFactory pinnedFactory(String pin) throws Exception {
+        byte[] fingerprint = new byte[32];
+        for (int i = 0; i < fingerprint.length; i++) {
+            fingerprint[i] = (byte) Integer.parseInt(pin.substring(i * 2, i * 2 + 2), 16);
+        }
+        X509TrustManager manager = new X509TrustManager() {
+            @Override public void checkClientTrusted(X509Certificate[] cert, String type) throws CertificateException {
+                throw new CertificateException("Client certificates not supported");
+            }
+            @Override public void checkServerTrusted(X509Certificate[] cert, String type) throws CertificateException {
+                if (cert == null || cert.length == 0) throw new CertificateException("Missing server certificate");
+                cert[0].checkValidity();
+                try {
+                    byte[] actual = MessageDigest.getInstance("SHA-256").digest(cert[0].getEncoded());
+                    if (!MessageDigest.isEqual(fingerprint, actual)) throw new CertificateException("Pin mismatch");
+                } catch (java.security.NoSuchAlgorithmException e) { throw new CertificateException(e); }
+            }
+            @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, new TrustManager[]{manager}, null);
+        return context.getSocketFactory();
     }
 }

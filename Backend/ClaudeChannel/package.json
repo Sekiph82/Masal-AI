@@ -1,0 +1,1 @@
+{"name":"masal-private-claude-channel","private":true,"type":"module","engines":{"node":">=22"},"dependencies":{"@modelcontextprotocol/sdk":"^1.29.0"},"scripts":{"test":"node --test channel.test.mjs"}}

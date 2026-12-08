@@ -10,6 +10,7 @@ final class DuplexGate {
     interface Listener {
         void began();
         void audioReady(byte[] wav);
+        default void discarded() {}
     }
     private static final int RATE = 16000;
     private static final int RING = RATE / 4;
@@ -19,10 +20,13 @@ final class DuplexGate {
     private static final int MIN_TURN = RATE * 240 / 1000;
     private final byte[] preRoll = new byte[RING * 2];
     private final Listener listener;
+    private final boolean echoCancellation;
     private final ByteArrayOutputStream take = new ByteArrayOutputStream();
     private int ringHead, ringCount, speechRun, silenceRun;
     private boolean active;
-    DuplexGate(Listener listener) { this.listener = listener; }
+    DuplexGate(Listener listener, boolean echoCancellation) {
+        this.listener = listener; this.echoCancellation = echoCancellation;
+    }
 
     void accept(short[] samples, int count, boolean avatarPlaying) {
         if (count <= 0 || count > samples.length) return;
@@ -30,7 +34,7 @@ final class DuplexGate {
         for (int i = 0; i < count; i++) squared += (long)samples[i] * samples[i];
         double rms = Math.sqrt((double)squared / count) / 32768.0;
         // Require a sustained, stronger signal during output, not a single click.
-        boolean speech = rms >= (avatarPlaying ? .020 : .012);
+        boolean speech = rms >= (avatarPlaying ? (echoCancellation ? .020 : .048) : .012);
         if (!active) {
             for (int i = 0; i < count; i++) {
                 int at = 2 * ringHead;
@@ -61,6 +65,7 @@ final class DuplexGate {
         int retained = Math.max(0, pcm.length - 2 * trim);
         reset();
         if (retained >= 2 * MIN_TURN) listener.audioReady(wav(pcm, retained));
+        else listener.discarded();
     }
 
     void reset() {
