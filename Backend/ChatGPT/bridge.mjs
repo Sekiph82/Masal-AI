@@ -107,6 +107,21 @@ async function readInput() {
   return requestData(JSON.parse(Buffer.concat(chunks).toString("utf8")));
 }
 
+// Exact local categories only. Never surface provider messages, request IDs,
+ // account details or response bodies from an authenticated request.
+export function safeErrorSummary(err) {
+  const localCodes=new Set(["setup_devkit_first","windows_dpapi_required","plan_sharing_not_granted",
+    "no_available_model","vetted_http_library_required","invalid_command","invalid_input","input_too_large","unexpected_auth_origin"]);
+  const providerCodes=new Set(["api_error","invalid_stream","rate_limit_exceeded","insufficient_quota",
+    "subscription_sharing_usage_limit_exceeded","subscription_sharing_unsupported_capability",
+    "subscription_sharing_route_not_supported","chatpass_v2_invalid_authorization_context",
+    "subscription_sharing_v2_client_not_enabled"]);
+  const code=providerCodes.has(err?.code)?err.code
+    :(localCodes.has(err?.message)?err.message:"chatgpt_connection_failed");
+  const status=Number.isInteger(err?.status)&&err.status>=100&&err.status<=599?err.status:null;
+  return {code,status};
+}
+
 async function main(mode) {
   const ai=await client();
   if (mode==="signin") {
@@ -134,9 +149,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     x=>process.stdout.write(JSON.stringify(x)+"\n"),
     err=>{
       // Never print errors that could include a token, identity, source text or URL.
-      const safe=new Set(["setup_devkit_first","windows_dpapi_required","plan_sharing_not_granted",
-        "no_available_model","vetted_http_library_required","invalid_command","invalid_input","input_too_large","unexpected_auth_origin"]);
-      process.stderr.write((safe.has(err?.message)?err.message:"chatgpt_connection_failed")+"\n");
+      process.stderr.write(JSON.stringify(safeErrorSummary(err))+"\n");
       process.exitCode=1;
     });
 }
