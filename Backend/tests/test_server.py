@@ -4,6 +4,7 @@ import json
 import unittest
 import wave
 import threading
+from datetime import datetime, timezone
 import tempfile
 from pathlib import Path
 import urllib.error
@@ -51,6 +52,28 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.calls,[])
         self.text = "Karıcım’ı ara dedim mi?"
         self.assertIsNone(self.app.turn(self.id,b64(voice()))['action'])
+
+    def test_clock_uses_device_time_and_never_calls_ai(self):
+        self.app.now = lambda: datetime(2026, 12, 8, 22, 5, tzinfo=timezone.utc)
+        for phrase in ("Saat kaç?", "Saati göster.", "saati soyle", "SAAT KAÇ?"):
+            self.text = phrase
+            r = self.app.turn(self.id, b64(voice()), utc_offset_minutes=180)
+            self.assertEqual(r["text"], "Saat 1, 5.")
+            self.assertIsNone(r["action"])
+            self.assertEqual(base64.b64decode(r["audio_wav"]), voice())
+        self.assertEqual(self.app.sessions, {})
+        self.assertEqual(self.calls, [])
+
+    def test_clock_fallback_uses_host_time_and_does_not_match_negation(self):
+        self.app.now = lambda: datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
+        self.text = "Saat kaç?"
+        self.assertEqual(self.app.turn(self.id, b64(voice()))["text"], "Saat 0.")
+        self.text = "Saati gösterme."
+        self.app.turn(self.id, b64(voice()))
+        self.assertEqual(len(self.calls), 1)
+        for bad in (True, 841, -721, "180", 180.0):
+            with self.assertRaises(InputError):
+                self.app.turn(self.id, b64(voice()), utc_offset_minutes=bad)
 
     def test_unintelligible_and_malformed(self):
         self.text=''
@@ -161,6 +184,13 @@ class Flow(unittest.TestCase):
                 req.add_header('Authorization','Bearer '+'t'*35)
                 with urllib.request.urlopen(req,timeout=2) as r:
                     self.assertEqual(json.load(r)['expression'],'smile')
+                self.app.now = lambda: datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
+                self.text = "Saat kaç?"
+                body = {"session":self.id, "audio_wav":b64(voice()), "utc_offset_minutes":180}
+                req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                             headers={"Authorization":"Bearer "+"t"*35})
+                with urllib.request.urlopen(req,timeout=2) as r:
+                    self.assertEqual(json.load(r)["text"], "Saat 15.")
             finally:
                 h.shutdown()
                 thread.join(2)

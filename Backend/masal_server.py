@@ -21,7 +21,7 @@ import urllib.request
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from dataclasses import dataclass
 from github_jobs import GithubIssueRegister, Issue, IssueError, REPO
@@ -46,6 +46,14 @@ class ProviderError(RuntimeError):
 
 def turkish_lower(s: str) -> str:
     return unicodedata.normalize("NFC", s).translate(str.maketrans({"I": "ı", "İ": "i"})).lower()
+
+
+CLOCK_QUESTIONS = frozenset(("saat kaç", "saat kac", "saati göster", "saati goster",
+                            "saati söyle", "saati soyle", "şu an saat kaç", "su an saat kac"))
+
+
+def clock_reply(now: datetime) -> str:
+    return f"Saat {now.hour}." if now.minute == 0 else f"Saat {now.hour}, {now.minute}."
 
 
 def read_pcm(data: bytes, seconds: int = MAX_SECONDS) -> tuple[bytes, int, float]:
@@ -252,8 +260,9 @@ class PendingProject:
 
 
 class Avatar:
-    def __init__(self, recognizer, answer, synthesize, handoffs=None, channels=None):
+    def __init__(self, recognizer, answer, synthesize, handoffs=None, channels=None, now=None):
         self.recognize, self.answer, self.synthesize = recognizer, answer, synthesize
+        self.now = now if now is not None else lambda: datetime.now().astimezone()
         self.handoffs = handoffs
         self.channels = channels
         self.pending = OrderedDict()
@@ -289,11 +298,15 @@ class Avatar:
             self.opening_cache = self._voice(OPENING + (MODE_QUESTION if self.handoffs or self.channels else ""), "smile")
         return self.opening_cache
 
-    def turn(self, sid, audio, generation=None):
+    def turn(self, sid, audio, generation=None, utc_offset_minutes=None):
         if not isinstance(sid, str) or not SESSION_ID.fullmatch(sid):
             raise InputError("invalid session")
         if generation is not None and (type(generation) is not int or not 0 <= generation < 2**53):
             raise InputError("invalid generation")
+        if utc_offset_minutes is not None and (
+            type(utc_offset_minutes) is not int or not -720 <= utc_offset_minutes <= 840
+        ):
+            raise InputError("invalid device UTC offset")
         audio = wave_from_b64(audio)
         blank = {"text": "", "expression": "neutral", "audio_wav": None, "visemes": [], "action": None}
         def current():
@@ -318,6 +331,12 @@ class Avatar:
         if not utterance or not current():
             return blank
         spoken = turkish_lower(utterance).strip(" .?!")
+        if " ".join(spoken.split()) in CLOCK_QUESTIONS:
+            now = self.now()
+            if utc_offset_minutes is not None:
+                now = now.astimezone(timezone(timedelta(minutes=utc_offset_minutes)))
+            reply = self._voice(clock_reply(now), "neutral")
+            return reply if current() else blank
         direct=re.match(r"^(?:claude|klod)(?: code)? için[ ,:]+(.+)", utterance, re.I)
         routes = self.handoffs or self.channels
         if routes and re.fullmatch(r"(?:gpt|chat ?gpt|cipiti)(?:['’ ]*(?:yi|i|ile))?(?: (?:seç|devam et))?", spoken):
@@ -477,7 +496,8 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
                 if not isinstance(body, dict):
                     raise InputError("object required")
                 result = avatar.opening() if self.path.endswith("/opening") else avatar.turn(
-                    body.get("session"), body.get("audio_wav"), body.get("generation"))
+                    body.get("session"), body.get("audio_wav"), body.get("generation"),
+                    body.get("utc_offset_minutes"))
                 self.send_json(200, result)
             except (InputError, ValueError, UnicodeError):
                 self.send_json(400, {"error": "invalid input"})

@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.TimeZone;
 import java.util.UUID;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -61,7 +62,8 @@ final class VoiceTransport {
     Reply turn(Call c, byte[] pcmWav, long generation) throws Exception {
         if (pcmWav.length <= 44 || pcmWav.length > 640100) throw new IllegalArgumentException();
         return post(c, "turn", new JSONObject().put("session", sessionId).put("generation", generation)
-            .put("audio_wav", Base64.encodeToString(pcmWav, Base64.NO_WRAP)));
+            .put("audio_wav", Base64.encodeToString(pcmWav, Base64.NO_WRAP))
+            .put("utc_offset_minutes", TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000));
     }
     private Reply post(Call call, String path, JSONObject body) throws Exception {
         HttpsURLConnection c = (HttpsURLConnection) server.resolve("/v1/" + path).toURL().openConnection();

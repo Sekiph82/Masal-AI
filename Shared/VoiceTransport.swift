@@ -52,7 +52,8 @@ struct MasalVoiceTransport {
     func turn(wav: Data, generation: UInt64) async throws -> MasalVoiceReply {
         guard wav.count > 44, wav.count <= 640_100 else { throw Failure.invalidAudio }
         return try await write("turn", body: JSONSerialization.data(withJSONObject: [
-            "session": sessionID, "audio_wav": wav.base64EncodedString(), "generation": generation
+            "session": sessionID, "audio_wav": wav.base64EncodedString(), "generation": generation,
+            "utc_offset_minutes": TimeZone.current.secondsFromGMT() / 60
         ]))
     }
 
