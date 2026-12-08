@@ -98,14 +98,14 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 ### Sprint 3.1 — Bağlantı ve güvenli hata durumları
 
 #### MAS-012 — Windows yerel kurulum ve kullanılabilirlik ön kontrolü
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: Mevcut yerel Python, ses modeli, eSpeak, hizalayıcı ve HTTPS ayarlarını kontrol eden rapor üret. Varsayılan olarak yalnız localhost; yapay zekâ çağrısı, mikrofon, özel anahtar gösterimi ve yükleme yok. PC uyku/kapalı durumunu ayrı engel olarak kaydet.
 - Acceptance: Yeniden çalıştırma aynı sonucu verir, eksik bileşenler ayrı gösterilir. Sertifika anahtarı depoya girmez; arka planda servis kurmak ön kontrolün işi değildir.
-- Evidence: `bd09515` yerel ses denetimi var; kalıcı servis kurulumu doğrulanmadı.
+- Evidence: `bd09515` yerel ses denetimi var; kalıcı servis kurulumu doğrulanmadı. | 2026-12-08 DONE: Windows ön kontrolü geçti: Python 3.12, yerel Whisper, eSpeak ve MMS bulundu. Bu oturumda cihaz belirteci ve TLS verilmedi; uyku/uzak erişim ölçülmedi. Servis başlatılmadı.
 
 #### MAS-013 — Özel erişim yöntemini güvenlice seç
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: MAS-012
 - Work: iPhone/Watch ve Android için LAN ve internete port açmadan özel erişim alternatiflerini karşılaştır. Watch Series 7 GPS için telefon yakında ve yalnız Wi‑Fi senaryolarını ayır. Sertifika güveni, cihaz belirteci, uç nokta ve iptal/yeni eşleştirme şartlarını yaz.
 - Acceptance: Mevcut cihazlarla uyumlu en az bir yol ve doğrulama adımları belirlenir. Bu görevde firewall, yönlendirici, VPN veya DNS değişmez; doğrudan internet açılmaz.
