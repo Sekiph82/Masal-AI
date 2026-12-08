@@ -105,11 +105,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: `bd09515` yerel ses denetimi var; kalıcı servis kurulumu doğrulanmadı. | 2026-12-08 DONE: Windows ön kontrolü geçti: Python 3.12, yerel Whisper, eSpeak ve MMS bulundu. Bu oturumda cihaz belirteci ve TLS verilmedi; uyku/uzak erişim ölçülmedi. Servis başlatılmadı.
 
 #### MAS-013 — Özel erişim yöntemini güvenlice seç
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-012
 - Work: iPhone/Watch ve Android için LAN ve internete port açmadan özel erişim alternatiflerini karşılaştır. Watch Series 7 GPS için telefon yakında ve yalnız Wi‑Fi senaryolarını ayır. Sertifika güveni, cihaz belirteci, uç nokta ve iptal/yeni eşleştirme şartlarını yaz.
 - Acceptance: Mevcut cihazlarla uyumlu en az bir yol ve doğrulama adımları belirlenir. Bu görevde firewall, yönlendirici, VPN veya DNS değişmez; doğrudan internet açılmaz.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: Docs/PrivateConnectivity.md: önce güvenilen ev LAN HTTPS, sonra telefonlar için özel Tailscale Serve önerisi; saat için dört bağlantı senaryosu ve iPhone aktarması ayrı. Ağ ayarı değiştirilmedi.
 
 #### MAS-014 — Özel erişimi etkinleştir ve iptali test et
 - Status: OWNER APPROVAL
@@ -119,7 +119,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni.
 
 #### MAS-015 — Zayıf bağlantı ve geç yanıtları sınat
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: Sahte ağla zaman aşımı, yeniden deneme, eski yanıtın ses veya eylem başlatamaması, yinelenen tur ve yanlış token durumunu iOS/watchOS/Android akışlarında kontrol et.
 - Acceptance: Başka oturuma veri gitmez; yanlış token reddedilir; ağ gelince yeni yerel tur cevaplanır; eski ses/eylem asla oynatılmaz. Gerçek cihaz kesinti kanıtı ayrıca MAS-025'te.
