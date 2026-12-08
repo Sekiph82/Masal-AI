@@ -1,0 +1,97 @@
+{
+  "format_version": 1,
+  "resolution": [
+    336,
+    336
+  ],
+  "fps": 30,
+  "duration_ms": 3000,
+  "frames_per_clip": 90,
+  "loop": true,
+  "audio": false,
+  "first_and_last_frame_same": true,
+  "assets": [
+    {
+      "id": "listening",
+      "name": "Dinliyor",
+      "motion": "Ufak onay baş hareketi ve yumuşak kırpma",
+      "source": "3x3 image / row 1, column 1",
+      "video": "listening.mp4",
+      "sha256": "4697f99a593b702ae0f9f93d4e34111bd6bf7492b7edb208076b9b236e1e3ec7"
+    },
+    {
+      "id": "thinking",
+      "name": "Düşünüyor",
+      "motion": "Yukarıya bakan gözlerle kısa yana eğilme",
+      "source": "3x3 image / row 1, column 2",
+      "video": "thinking.mp4",
+      "sha256": "bfb55f841d4ab838bcb6c365320151595005ded2d289436b7101800e7bbeb50c"
+    },
+    {
+      "id": "speech_ready",
+      "name": "Konuşmaya hazır",
+      "motion": "Dudaklar sabit; nefes alıp kaşlarını kaldırır",
+      "source": "3x3 image / row 1, column 3",
+      "video": "speech_ready.mp4",
+      "sha256": "619c779ede0e25ad52d9df7ea3de5bd6b3252c8c6c43cacd3a0060c421d510d1"
+    },
+    {
+      "id": "soft_smile",
+      "name": "Hafif gülümseme",
+      "motion": "Yanaklar ve ağız köşeleri hafifçe yükselir",
+      "source": "3x3 image / row 2, column 1",
+      "video": "soft_smile.mp4",
+      "sha256": "cc9ee687ea26059ba5789ea268d5af2b4ca0575a4c066fa1f634b7bee6c8d9e2"
+    },
+    {
+      "id": "joy",
+      "name": "Neşe",
+      "motion": "Omuz, yanak ve gözlerle iki kısa sevinç vurgusu",
+      "source": "3x3 image / row 2, column 2",
+      "video": "joy.mp4",
+      "sha256": "3b287c255ed5696647f220b3460b8c73c71a393207808c7a2b3e00e58c19924e"
+    },
+    {
+      "id": "surprise",
+      "name": "Şaşkınlık",
+      "motion": "Kısa geri çekilme, kaşların kalkması ve gözlerin açılması",
+      "source": "3x3 image / row 2, column 3",
+      "video": "surprise.mp4",
+      "sha256": "7ec0f126dbc4625717d6c3d356f5dfcf212a8b46ab256d7f420a99e022ef7f95"
+    },
+    {
+      "id": "serious",
+      "name": "Ciddiyet",
+      "motion": "Sakin, tek ölçülü baş hareketi ve kaşların hafif çatılması",
+      "source": "3x3 image / row 3, column 1",
+      "video": "serious.mp4",
+      "sha256": "e5d865d8f80a9d80dca4177ce5fd252c8f7ccd41da32be76905c377fae17ae54"
+    },
+    {
+      "id": "concern",
+      "name": "Endişe",
+      "motion": "Baş hafifçe yana eğilir, kaşların içi yükselir",
+      "source": "3x3 image / row 3, column 2",
+      "video": "concern.mp4",
+      "sha256": "6d87ff46c0a294596f6eceed00af22ed64bc510697c0bc5ac6c66561f238c520"
+    },
+    {
+      "id": "sad",
+      "name": "Üzüntü",
+      "motion": "Bakış aşağıda; baş hafifçe eğilip geri döner",
+      "source": "3x3 image / row 3, column 3",
+      "video": "sad.mp4",
+      "sha256": "9469a6754d38ec0c2b73e5fe122a2f85a63bd9db79ea80d413792d76c28da4ae"
+    },
+    {
+      "id": "smile_wink",
+      "name": "Gülen göz kırpma",
+      "motion": "Gülümseme korunur; görüntünün sol gözü kapanır",
+      "source": "triptych / center",
+      "video": "smile_wink.mp4",
+      "sha256": "b5ff49fbe176adee0f967b5fe19472ea63b78fa1ab8a397a0cb1dd53fef18af6"
+    }
+  ],
+  "set": "V4",
+  "review": "Şaşkınlık ve konuşmaya hazır için son düzenlemeler içerilir. İlk entegrasyon aşaması için kabul edildi."
+}
