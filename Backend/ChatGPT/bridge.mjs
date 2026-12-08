@@ -2,6 +2,7 @@
  * cookie extraction, web UI automation, remote auth, or alternate billing. */
 import { execFileSync } from "node:child_process";
 import { isAbsolute, join } from "node:path";
+import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const INSTRUCTIONS = [
@@ -71,6 +72,17 @@ async function client() {
   if (!dir || !isAbsolute(dir) || !local) throw new Error("setup_devkit_first");
   // The local package isn't distributed via npm. Resolve the checked-out,
   // pinned official build on this computer using the documented DevKit path.
+  // Keep the OAuth and model requests on the vetted HTTP implementation,
+  // even when the installed Node runtime bundles an older global fetch.
+  const undiciDir=join(dir,"node_modules","undici");
+  const version=JSON.parse(await readFile(join(undiciDir,"package.json"),"utf8")).version;
+  if(version!=="7.30.5")throw new Error("vetted_http_library_required");
+  const pkg=await import(pathToFileURL(join(undiciDir,"index.js")).href);
+  const undici=pkg.default??pkg;
+  for(const k of ["fetch","Headers","Request","Response","FormData"]){
+    if(typeof undici[k]!=="function")throw new Error("vetted_http_library_required");
+    globalThis[k]=undici[k];
+  }
   const {createChatGPT}=await import(pathToFileURL(join(dir,"packages","local","dist","index.js")).href);
   const args={
     appName:"MASAL AI", appId:"masal-ai", sendHostId:true,
@@ -123,7 +135,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     err=>{
       // Never print errors that could include a token, identity, source text or URL.
       const safe=new Set(["setup_devkit_first","windows_dpapi_required","plan_sharing_not_granted",
-        "no_available_model","invalid_command","invalid_input","input_too_large","unexpected_auth_origin"]);
+        "no_available_model","vetted_http_library_required","invalid_command","invalid_input","input_too_large","unexpected_auth_origin"]);
       process.stderr.write((safe.has(err?.message)?err.message:"chatgpt_connection_failed")+"\n");
       process.exitCode=1;
     });
