@@ -243,7 +243,9 @@ public final class MasalActivity extends Activity {
                     if (!resumed || !turns.owns(ticket) || request != q) return;
                     request = null;
                     requestJob = null;
-                    fail("Masal Windows sunucusuna ulaşamadı. Ayarlar için uzun bas.");
+                    showListening();
+                    face.setContentDescription("Masal Windows sunucusuna ulaşamadı. Yeniden konuşabilirsin.");
+                    face.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 });
             }
         });

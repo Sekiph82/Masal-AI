@@ -539,12 +539,17 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
 
         def send_json(self, status, obj):
             raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+            except (BrokenPipeError, ConnectionResetError, TimeoutError):
+                # The client may cancel when a new turn begins. Do not retry a
+                # dropped response, particularly one containing a device action.
+                self.close_connection = True
 
         def do_POST(self):
             provided = self.headers.get("Authorization", "").encode("utf-8")

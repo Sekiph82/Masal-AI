@@ -119,11 +119,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni.
 
 #### MAS-015 — Zayıf bağlantı ve geç yanıtları sınat
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: Sahte ağla zaman aşımı, yeniden deneme, eski yanıtın ses veya eylem başlatamaması, yinelenen tur ve yanlış token durumunu iOS/watchOS/Android akışlarında kontrol et.
 - Acceptance: Başka oturuma veri gitmez; yanlış token reddedilir; ağ gelince yeni yerel tur cevaplanır; eski ses/eylem asla oynatılmaz. Gerçek cihaz kesinti kanıtı ayrıca MAS-025'te.
-- Evidence: `bd09515` arka uç sağlayıcı hatası/yerel saat/eskimiş tur testi geçti.
+- Evidence: `bd09515` arka uç sağlayıcı hatası/yerel saat/eskimiş tur testi geçti. | 2026-12-08 DONE: 27 Python testi, gerçek localhost zaman aşımı ve yeni tur, eski/tekrar yanıt ve yanlış token kontrolleri geçti. Android Java nesil testi geçti, Apple kaynak korumaları doğrulandı; Swift çalıştırma ve gerçek bağlantı kesintisi cihaz kabulünde kaldı.
 
 ### Sprint 3.2 — Saat, arama, takvim ve Loop
 
@@ -142,7 +142,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: Sunucu birim testleri var; mobil ve akustik doğrulama açık.
 
 #### MAS-018 — Takvimde önce salt okunur işlevi tasarla
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: “Bugün takvimimde ne var?” örneği için iPhone ve Android'de sistem izniyle sadece gerekli gün/saat aralığını oku. İzin yoksa anlaşılır sesli hata; Windows/AI sağlayıcısına özel ayrıntı gönderme. Etkinlik oluşturma/değiştirme ayrı kapsam.
 - Acceptance: Sahte kayıtlarla saat dilimi, gün değişimi, boş takvim ve izin reddi geçer. Gerçek kişisel takvim okuma için ayrıca kullanıcı onayı ve cihaz testi gerekir.
