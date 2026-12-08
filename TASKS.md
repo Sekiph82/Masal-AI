@@ -1,0 +1,211 @@
+# MASAL AI — Görev planı
+
+Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücretli API, ses klonlama ve repo içeriğini MASAL'ın doğrudan okuması kapsam dışı. Build workflow'ları manuel kalır. Kullanıcı ayrıca onaylamadan yeni IPA/APK, gerçek arama, canlı proje görevi, harcama veya ağ erişimi açılmaz. Mevcut onaylı medya yeniden üretilmez.
+
+**Çalışma kuralı:** Milestone → sprint → görev sırası önceliktir. Bağımlılıkları tamamlanmış ilk OPEN işi seç; tek seferde bir iş üstlen. Tamamlanma ölçütüne kanıt yoksa DONE yazma. İzin gerekiyorsa OWNER APPROVAL, dış engel varsa BLOCKED yaz ve engeli / açılma koşulunu belirt. Bağımsız sıradaki işe geç. Kabul testi kullanıcıya aitse kod ve canlı test ayrı tutulur. [Çalıştırma kuralları](Docs/TaskQueue.md).
+
+## M1 — Avatar ve ses deneyimi
+
+### Sprint 1.1 — Animasyon politikası ve onaylı içerik
+
+#### MAS-001 — Onaylı iki tek göz kırpmayı bekleme sırasına al
+- Status: OPEN
+- Depends: -
+- Work: `Preview/Tek_Goz_Notr.mp4` ve `Preview/Tek_Goz_Gulumseme.mp4` dosyalarını doğrudan kullan. Sağ/sol için yeni klip üretme; iki varyant nötr ve gülümseyen. V4'ün onaylı on ifadesini değiştirme. Android ve iOS/watchOS kaynak hazırlığına varyantları bağla.
+- Acceptance: 12 sn dinleme → 3 sn karışık seçim (hafif gülümseme, nötr tek göz, gülümseyen tek göz) → yeniden dinleme. Üçlü torbada her aday bir kez ve aynı klip art arda değil. Açılış/düşünme/yanıt sırası ve araya girme önceliği değişmez. İki mevcut kaynak hash'i ve paketleme öncesi medya kontrolleri doğrulanır; APK/IPA üretilmez.
+- Evidence: -
+
+#### MAS-002 — Animasyon ve kaynak sözleşmesi için otomatik test
+- Status: OPEN
+- Depends: MAS-001
+- Work: İzinli klip kimlikleri, kaynak eşleşmesi, süre ve kare sayısı için tekrar çalıştırılabilir test yaz. Sabit rastgele tohumlarla torba sırasını, sınırda tekrar olmamasını ve üç adayın kapsanmasını doğrula. Düşünme, konuşma ve görünmezken bekleme hareketini durdur.
+- Acceptance: Hatalı isim veya eksik medya testte belirgin hata verir; iki göz kırpma için ayrı kayıt vardır. 12+3 zaman politikası üç platformda aynı, sessizlikte şaşkınlık/kızgınlık seçilmez. Sonuç build gerektirmeden ölçülür.
+- Evidence: -
+
+#### MAS-003 — Önceden eklenmiş mimik ve dudak altyapısı
+- Status: DONE
+- Depends: -
+- Work: Arka uç ton etiketini ve yerel komut ifadesini seçer. Ses çalarken kapalı ağızlı nötr portre üzerinde Vislign ağız şekilleri kullanılır; ifade klibi yanıt sonrasında tek kez gösterilir.
+- Acceptance: Kod, V4 kaynak hazırlığı ve temel testler mevcut; cihazda gözle doğrulama MAS-024 ve MAS-025 kapsamındadır.
+- Evidence: `ca3d461`; V4 hazırlığı 900 kare ve 24 ağız görseli; 15 Python + 3 köprü testi.
+
+### Sprint 1.2 — Konuşma ve dudak doğruluğu
+
+#### MAS-004 — Türkçe tanımayı gerçek konuşma örnekleriyle ölç
+- Status: OPEN
+- Depends: -
+- Work: Açık lisanslı gerçek Türkçe seslerden bir örnek seti ve ayrı "Saat kaç?", "Karıcım ara", "Evet ara" ve benzer ama geçersiz kısa komut seti için tekrarlanabilir bir ölçüm aracı kur. Kişisel ses kaydetme veya paylaşma; sentezlenmiş örnekleri gerçek konuşmaya katma. Önce kurulu modeli ölç, daha iyi çevrimdışı adayları aynı veriyle kıyasla.
+- Acceptance: Kaynak ve lisans, model sürümü, tutulan örnek sayısı, doğru komut, yanlış eylem adayı ve gecikme yayımlanabilir özetle kaydedilir. Hedef belirlenmeden "güvenilir" denmez; arama onayı korunur.
+- Evidence: Canlı Windows “Saat kaç?” geçti; üç yapay saat örneği tanınmadı. Bunlar farklı testler.
+
+#### MAS-005 — Vislign zaman çizelgesi sözleşmesini test et
+- Status: OPEN
+- Depends: -
+- Work: En az iki farklı Türkçe yanıtın yerelde üretilen gerçek WAV çıktısını aynı metne hizala; cue sıralaması, PCM süresi ve MBP/rest kapanışı için otomatik kontroller ekle. Çakışan, taşan ve bilinmeyen şekilleri güvenli ele al.
+- Acceptance: Başlangıç ve bitişler ses süresinde, V4 açık ağız klibi konuşmaya karışmıyor, sessizlikte ve B/P/M seslerinde ağız kapalı. Dinamik WAV kanıtı canlı cihaz görüntüsü olarak sayılmaz.
+- Evidence: Windows açılış yanıtı 9,54 sn ve 75 cue verdi.
+
+#### MAS-006 — Türkçe sesi ve mimiği bağımsız test et
+- Status: OPEN
+- Depends: MAS-005
+- Work: Windows çevrimdışı iki farklı yanıtla ses, hizalama ve ton etiketini kontrol et. En az bir nötr bilgi ve bir olumlu/üzücü senaryoda etiket → bir kez oynayan mimik ve nötr geri dönüşü doğrula. Eğer görüntü için sadece masaüstü önizleme varsa bunu açık yaz.
+- Acceptance: Hazır klip iki dinamik yanıtın yerine geçmez. Aynı sesin süre/viseme eşleşmesi, model olmadan yerel komut ve erişilemeyen sağlayıcıda nötr davranış belgelenir.
+- Evidence: -
+
+## M2 — Sağlayıcılar ve Windows servisi
+
+### Sprint 2.1 — GPT canlı soru-cevap
+
+#### MAS-007 — Başarılı OAuth ile canlı modeli ayır
+- Status: BLOCKED
+- Depends: -
+- Work: Var olan ChatGPT iznini şifreli yerel depodan kullan; parola veya token gösterme. Kullanıcının belirttiği kota yenilenince güncel yetkiyi ve kalan kotayı tespit et. Sadece onaylanmış abonelik yolu; ücret/kredi, tekrar giriş veya sağlayıcı değişikliği yok.
+- Acceptance: Yenilenme ve kullanım izni doğrulanır, sağlayıcının model listesiyle gerçek model yanıtı karıştırılmaz. Engelden çıkış: kota yenilenmesinin veya canlı test izninin doğrulanması.
+- Evidence: OAuth izni başarılı; gerçek akış doğrulanmadı, kota dolu olarak bildirildi.
+
+#### MAS-008 — İki farklı gerçek GPT sorusuyla sesli dönüşü doğrula
+- Status: OPEN
+- Depends: MAS-007, MAS-005
+- Work: Önceden kaydedilmemiş, kişisel veri içermeyen iki Türkçe soru ile mevcut sağlayıcıyı kullan. Windows rotasında gerçek cevap → yerel ses → Vislign → istemciye dönüşü ölç. Kota veya hata olursa ısrarla retry etme.
+- Acceptance: İki ilgili ve birbirinden farklı cevap, ikisi için ayrı ses/viseme; test sonucu ve gecikme özeti. Hazır klip veya sahte sağlayıcı kabul edilmez.
+- Evidence: -
+
+### Sprint 2.2 — Claude Channels ve Issue teslimi
+
+#### MAS-009 — Yerel Channels gidiş dönüşünü belgeye bağla
+- Status: DONE
+- Depends: -
+- Work: Ücretli API olmadan abonelik oturumunda izole yerel kanalda mesaj ve Issue okuma yanıtını doğrula.
+- Acceptance: Kanaldan cevap ve yetkili bir test Issue'sundan doğru kod alınır; repo düzenleme/derleme yoktur.
+- Evidence: KANAL OK ve PackLab #179 → MASAL-ISSUE-670990. Mobil cihazdan canlı göreve eşdeğer değil.
+
+#### MAS-010 — MASAL → GitHub Issue → Claude alımını sahte uçlarla sınat
+- Status: OPEN
+- Depends: MAS-009
+- Work: Test ortamında konuşma metniyle repo ve iş seçimi, görünürlük uyarısı, “başlat” onayı, tekrar denemede aynı Issue ve doğru proje kanalına dönüşü HTTP düzeyinde sınat. Başka repo içeriğini MASAL'a okutma.
+- Acceptance: Onaysız yazma yok, tekrar Issue yok, iptalde işlem yok, kanal hatasında aynı Issue kimliği korunur. Test gerçek Issue/Claude görevi yaratmaz.
+- Evidence: Birim düzeyinde önizleme, iptal ve tekrar testleri mevcut.
+
+#### MAS-011 — Bir canlı abonelik görevini doğrula
+- Status: OWNER APPROVAL
+- Depends: MAS-010
+- Work: Kota yenilendiğinde izin verilen test reposunda zararsız görev metni ve görünürlüğü kullanıcıya göster. Onaydan sonra tek test Issue'su aç ve linkin beklenen Claude oturumuna ulaştığını doğrula. Canlı edit, commit, merge veya build yetkisi verme.
+- Acceptance: Açılma koşulu: test repo/görev/onay ve kullanılabilir Claude kotası. Tek Issue, bir kanal alımı, doğru repo ve işlem sınırı; sahte uç kanıt sayılmaz.
+- Evidence: Beklenen sahip kararı: canlı Issue metni, test deposu ve kullanılabilir Claude kotası.
+
+## M3 — Özel bağlantı ve cihaz işlevleri
+
+### Sprint 3.1 — Bağlantı ve güvenli hata durumları
+
+#### MAS-012 — Windows yerel kurulum ve kullanılabilirlik ön kontrolü
+- Status: OPEN
+- Depends: -
+- Work: Mevcut yerel Python, ses modeli, eSpeak, hizalayıcı ve HTTPS ayarlarını kontrol eden rapor üret. Varsayılan olarak yalnız localhost; yapay zekâ çağrısı, mikrofon, özel anahtar gösterimi ve yükleme yok. PC uyku/kapalı durumunu ayrı engel olarak kaydet.
+- Acceptance: Yeniden çalıştırma aynı sonucu verir, eksik bileşenler ayrı gösterilir. Sertifika anahtarı depoya girmez; arka planda servis kurmak ön kontrolün işi değildir.
+- Evidence: `bd09515` yerel ses denetimi var; kalıcı servis kurulumu doğrulanmadı.
+
+#### MAS-013 — Özel erişim yöntemini güvenlice seç
+- Status: OPEN
+- Depends: MAS-012
+- Work: iPhone/Watch ve Android için LAN ve internete port açmadan özel erişim alternatiflerini karşılaştır. Watch Series 7 GPS için telefon yakında ve yalnız Wi‑Fi senaryolarını ayır. Sertifika güveni, cihaz belirteci, uç nokta ve iptal/yeni eşleştirme şartlarını yaz.
+- Acceptance: Mevcut cihazlarla uyumlu en az bir yol ve doğrulama adımları belirlenir. Bu görevde firewall, yönlendirici, VPN veya DNS değişmez; doğrudan internet açılmaz.
+- Evidence: -
+
+#### MAS-014 — Özel erişimi etkinleştir ve iptali test et
+- Status: OWNER APPROVAL
+- Depends: MAS-013
+- Work: Seçilen yöntem, etkilenen hesaplar ve portlar gösterildikten sonra yalnız onaylanan cihazlarla eşle. Doğru anahtar/yanlış anahtar, erişim iptali, dış ağ, kopma ve yeniden bağlanmayı doğrula. Kayıtlar token/telefon numarası içermesin.
+- Acceptance: Açılma koşulu: kullanıcının dar kapsamlı ağ/eşleştirme onayı. Servis internete doğrudan açık değil ve iptal edilince erişim kesilir.
+- Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni.
+
+#### MAS-015 — Zayıf bağlantı ve geç yanıtları sınat
+- Status: OPEN
+- Depends: -
+- Work: Sahte ağla zaman aşımı, yeniden deneme, eski yanıtın ses veya eylem başlatamaması, yinelenen tur ve yanlış token durumunu iOS/watchOS/Android akışlarında kontrol et.
+- Acceptance: Başka oturuma veri gitmez; yanlış token reddedilir; ağ gelince yeni yerel tur cevaplanır; eski ses/eylem asla oynatılmaz. Gerçek cihaz kesinti kanıtı ayrıca MAS-025'te.
+- Evidence: `bd09515` arka uç sağlayıcı hatası/yerel saat/eskimiş tur testi geçti.
+
+### Sprint 3.2 — Saat, arama, takvim ve Loop
+
+#### MAS-016 — Yerel saat ve arama onayı kodunu kaydet
+- Status: DONE
+- Depends: -
+- Work: Saati cihazın saat diliminde ve kotasız söyle. “Karıcım ara”dan sonra “Evet ara” onayı iste. Rehber eşleşmesi cihazda, AI tarafından numara tahmini yok.
+- Acceptance: Windows sesli saat canlı geçti; kod ve arka uç testleri geçmiş. Gerçek cihaz araması bu görevin ölçütü değil.
+- Evidence: `c33a7ef`, `c80a51a`; Windows'ta kullanıcı “Saat kaç?” dedi ve sesli yanıtı doğruladı.
+
+#### MAS-017 — Arama komutunun kişi ve onay güvenliğini genişlet
+- Status: OPEN
+- Depends: MAS-004, MAS-016
+- Work: Tanıma ipucunu arama bağlamıyla sınırla. Benzer lakap, olumsuz cümle, zaman aşımı ve yanlış oturumda onayın geçersizliğini test et. Sessiz çağrı veya sistem adımını atlama yok.
+- Acceptance: Doğru lakap ancak açık “Evet ara” sonrasında Telefon ekranına aktarılır; farklı kişi, süresi dolmuş onay ve araya girme arama üretmez.
+- Evidence: Sunucu birim testleri var; mobil ve akustik doğrulama açık.
+
+#### MAS-018 — Takvimde önce salt okunur işlevi tasarla
+- Status: OPEN
+- Depends: -
+- Work: “Bugün takvimimde ne var?” örneği için iPhone ve Android'de sistem izniyle sadece gerekli gün/saat aralığını oku. İzin yoksa anlaşılır sesli hata; Windows/AI sağlayıcısına özel ayrıntı gönderme. Etkinlik oluşturma/değiştirme ayrı kapsam.
+- Acceptance: Sahte kayıtlarla saat dilimi, gün değişimi, boş takvim ve izin reddi geçer. Gerçek kişisel takvim okuma için ayrıca kullanıcı onayı ve cihaz testi gerekir.
+- Evidence: -
+
+#### MAS-019 — Loop için yalnız görüntüleme yolunu tasarla
+- Status: OPEN
+- Depends: -
+- Work: Var olan Loop/Nightscout düzenine uygun, yalnız görüntüleme amaçlı en az izin ve veri kaynağını belirle. Güncellik, birim, veri yok ve bağlantı kesildi davranışını sentetik verilerle tasarla. Doz, bolus veya sağlık kararı kapsam dışı.
+- Acceptance: Yazma veya doz ucu yok. Gerçek hesaba bağlanmak, sağlık verisi okumak ve cihazda göstermek ayrıca sahibin onayı ve kaynak doğrulaması ister.
+- Evidence: -
+
+## M4 — Cihaz kabulü ve dağıtım
+
+### Sprint 4.1 — Derleme öncesi kabul kapısı
+
+#### MAS-020 — Cihaz test planı ve yerel kontrol listesi
+- Status: OPEN
+- Depends: -
+- Work: iPhone, Android ve Series 7 için ayrı matriste açılış, araya girme, mikrofon izni, arka plan, ekranın metinsiz kalması, ses çıkışı, iki cevap, mimikler ve ağ kopması senaryolarını yaz. Sürüm, sonuç ve kanıt alanı olsun.
+- Acceptance: Kod incelemesi/masaüstü testleri donanım kabulüyle karıştırılmaz. Arama senaryoları telefon yakın ve Wi‑Fi Arama olarak ayrı, arama başlatmadan ekran açılması ayrıca ölçülür.
+- Evidence: -
+
+#### MAS-021 — İmza ve derleme ön hazırlığını kontrol et
+- Status: OPEN
+- Depends: -
+- Work: iPhone/Watch paket kimlikleri, eşleşme, 12 kliplik kaynak planı, imza gereksinimleri ve Android SDK beklentilerini kontrol et. Anahtarları/logları veya kişisel medyayı yeniden paylaşma. CI tetiklerinin manuel kaldığını kontrol et.
+- Acceptance: Gerçek build veya dağıtım olmadan eksik araç/cihaz ve onayların listesi hazır. IPA/APK bu görevde çıkmaz.
+- Evidence: -
+
+#### MAS-022 — İlk imzalı test paketi için sahip onayı
+- Status: OWNER APPROVAL
+- Depends: MAS-002, MAS-004, MAS-006, MAS-008, MAS-011, MAS-014, MAS-015, MAS-017, MAS-018, MAS-019, MAS-020, MAS-021
+- Work: Code-complete kapsamını, açık cihaz risklerini ve imzalama/kurulum hedeflerini kullanıcıya sun. Onaysız GitHub Actions çalıştırma, yayınlama, IPA/APK oluşturma veya cihazdaki uygulamayı değiştirme.
+- Acceptance: Bağımlılıklar doğrulanmış ya da kapsam dışı bırakılması açıkça onaylanmış; iPhone/Watch ve Android için test paketi üretimine kullanıcı açık onay vermiş.
+- Evidence: Derleme bekletiliyor.
+
+### Sprint 4.2 — Paket, cihaz testi ve son teslim
+
+#### MAS-023 — Onaylı test paketlerini üret
+- Status: OPEN
+- Depends: MAS-022
+- Work: Onaylı imza ve hedef cihaz için Windows/GitHub yolu üzerinden iPhone + gömülü Watch paketi ve Android APK üret. Hazırlanan 12 animasyon ve 24 ağız görselinin Apple'a, ilgili kaynakların Android'e girdiğini doğrula.
+- Acceptance: Paketler imzalı, SHA ve sürüm kayıtlı, yalnız onaylı konuma teslim edilir. Kurulumu veya dağıtımı ayrıca onaylanmamışsa başlatma.
+- Evidence: -
+
+#### MAS-024 — Telefonlarda açılış, ses, yüz ve araya girme
+- Status: OPEN
+- Depends: MAS-023
+- Work: iPhone ve Android'de onaylı selam, eşzamanlı dinleme, barge-in, baş hecesi, iki yeni yanıt, mimik/iki göz kırpma varyantı ve arka plana geçince mikrofonun kapanmasını cihaz üstünde ölç.
+- Acceptance: Telefonlar ayrı ayrı kabul edilir; gerçek hoparlör, mikrofon, tutarlı yüz ve MBP kapanışı kanıtlanır. Kullanıcı sesi dışarı gönderilmez veya test kaydı tutulmaz.
+- Evidence: -
+
+#### MAS-025 — Series 7, Wi‑Fi Arama ve kesinti kabulü
+- Status: OPEN
+- Depends: MAS-023, MAS-014
+- Work: Series 7'de metinsiz yüz, gerçek mikrofon/hoparlör, GPT ve Claude yol seçimi, özel erişim kopması ve yeniden bağlantı, yakın iPhone ve yalnız Wi‑Fi Arama senaryolarını test et. Kişiyi ve eylemi sesle/doğru ekranda doğrula.
+- Acceptance: Gerçek kişiye arama yalnız açık ayrı kullanıcı onayıyla. Yanlış kişiyi aramaz; eski cevap oynatılmaz; Watch ve telefon yolları ayrı kanıtlanır.
+- Evidence: -
+
+#### MAS-026 — Kullanıma hazır teslim ve açık riskleri kapat
+- Status: OPEN
+- Depends: MAS-024, MAS-025
+- Work: Sürüm, imza, hangi cihazların geçtiği, geri alma, özel eşleştirme ve kullanım adımlarını teslim et. Repo görünürlüğü, App Store veya otomatik yükleme gibi son onayları varsayma.
+- Acceptance: Kabul kanıtı ve bilinen sınırlamalar görünür; kullanıcı isterse repoyu kendisi private yapar. Yeni kapsam yoksa sıra boş kalır.
+- Evidence: -
