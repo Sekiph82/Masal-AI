@@ -181,11 +181,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: 2026-12-08 DONE: Docs/DeviceAcceptance.md: iPhone ve Android için 8 senaryo, Watch için 6 senaryo, ayrı ağ/Telefon ve kanıt formatı. Gerçek cihaz test edilmedi.
 
 #### MAS-021 — İmza ve derleme ön hazırlığını kontrol et
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: iPhone/Watch paket kimlikleri, eşleşme, 12 kliplik kaynak planı, imza gereksinimleri ve Android SDK beklentilerini kontrol et. Anahtarları/logları veya kişisel medyayı yeniden paylaşma. CI tetiklerinin manuel kaldığını kontrol et.
 - Acceptance: Gerçek build veya dağıtım olmadan eksik araç/cihaz ve onayların listesi hazır. IPA/APK bu görevde çıkmaz.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: İki Apple kimliği, Watch eşleşmesi, paylaşılmış şema, Android SDK ve yalnız manuel workflow kaynakları doğrulandı. Android paket kaynak kontrolü genişletildi. Gerçek imzalama, Xcode/Gradle build ve kurulum yapılmadı.
 
 #### MAS-022 — İlk imzalı test paketi için sahip onayı
 - Status: OWNER APPROVAL
