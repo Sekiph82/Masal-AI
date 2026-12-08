@@ -6,9 +6,9 @@ test("Only official OAuth origin can open",()=>{
   for(const url of ["https://auth.openai.com.example.test","http://auth.openai.com","https://other@auth.openai.com/"])
     assert.throws(()=>browserURL(url),/unexpected_auth_origin/);
 });
-test("Only a bounded transcript, history, and an explicitly chosen snapshot leave this bridge",()=>{
+test("Only a bounded transcript and conversation history leave this bridge",()=>{
   const result=requestData({user:"Merhaba", history:Array.from({length:12},()=>({role:"system",text:"A"})),
-    audio_wav:"binary", api_key:"secret", contacts:["x"]});
+    audio_wav:"binary", api_key:"secret", contacts:["x"], project_snapshot:"not forwarded"});
   assert.equal(result.history.length,8);
   assert.equal(result.history[0].role,"user");
   assert.deepEqual(Object.keys(result),["user","history"]);

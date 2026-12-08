@@ -97,25 +97,13 @@ class WhisperLocal:
 
 class ChatGPTConversation:
     """Use the owner's explicitly shared ChatGPT plan, not an API key."""
-    def __init__(self, executable: str, snapshot: str | None = None):
+    def __init__(self, executable: str):
         self.executable = executable
-        self.snapshot = Path(snapshot) if snapshot else None
         self.bridge = Path(__file__).resolve().parent / "ChatGPT" / "bridge.mjs"
         self.lock = threading.Lock()
 
     def __call__(self, prompt: str, history: list[dict[str, str]]) -> dict[str, str]:
         payload = {"history": history, "user": prompt}
-        if re.search(r"form[üu]lab", turkish_lower(prompt).replace(" ", "")):
-            if self.snapshot is None:
-                return {"text": "FormuLab'ın durum kaydı henüz bana bağlı değil.", "expression": "serious"}
-            try:
-                with self.snapshot.open("rb") as f:
-                    data = f.read(12_001)
-                if not 0 < len(data) <= 12_000:
-                    raise ValueError("snapshot length")
-                payload["project_snapshot"] = data.decode("utf-8")
-            except (OSError, ValueError):
-                return {"text": "FormuLab durum kaydını şu anda okuyamıyorum.", "expression": "serious"}
         env = dict(os.environ)
         for name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
             env.pop(name, None)
@@ -518,7 +506,7 @@ if __name__ == "__main__":
     if len(device_token) < 32:
         p.error("set MASAL_DEVICE_TOKEN before starting")
     stt = WhisperLocal(os.environ.get("MASAL_WHISPER_MODEL", "small"))
-    llm = ChatGPTConversation(os.environ.get("MASAL_NODE_EXE", "node"), os.environ.get("MASAL_FORMULAB_SNAPSHOT"))
+    llm = ChatGPTConversation(os.environ.get("MASAL_NODE_EXE", "node"))
     tts = Synthesis(os.environ.get("MASAL_ESPEAK_EXE", "espeak-ng"), "vislign")
     outbox = os.environ.get("MASAL_CLAUDE_OUTBOX")
     channel_projects = os.environ.get("MASAL_CLAUDE_PROJECTS")
