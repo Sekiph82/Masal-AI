@@ -1,0 +1,35 @@
+name: Android prototype build
+on:
+  push:
+    branches: [main]
+    paths: ['Android/**', 'Masal/Media/**', '.github/workflows/android-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: masal-android-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p Android :app:assembleDebug
+      - run: |
+          set -euo pipefail
+          apk=Android/app/build/outputs/apk/debug/app-debug.apk
+          test "$(unzip -Z1 "$apk" | grep -cE '^assets/Reply/[0-9]{3}\.jpg$')" = 90
+          unzip -Z1 "$apk" | grep -Fx assets/reply.wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Masal-Android-debug
+          path: Android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
