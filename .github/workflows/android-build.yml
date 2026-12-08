@@ -1,8 +1,6 @@
 name: Android prototype build
+# Manual only: do not start until end-to-end MASAL features are ready.
 on:
-  push:
-    branches: [main]
-    paths: ['Android/**', 'Masal/Media/**', '.github/workflows/android-build.yml']
   workflow_dispatch:
 permissions:
   contents: read
