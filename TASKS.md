@@ -16,7 +16,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: 2026-12-08 DONE: İki mevcut Preview kaynağı değişmedi; ikisi de 30 FPS/90 kare. Apple 1080 ifade karesi ve 24 ağız yaması üretti; Android seçiminde 6400 rastgele torba geçti. Açılış/konuşma değişmedi; cihaz derlenmedi.
 
 #### MAS-002 — Animasyon ve kaynak sözleşmesi için otomatik test
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: MAS-001
 - Work: İzinli klip kimlikleri, kaynak eşleşmesi, süre ve kare sayısı için tekrar çalıştırılabilir test yaz. Sabit rastgele tohumlarla torba sırasını, sınırda tekrar olmamasını ve üç adayın kapsanmasını doğrula. Düşünme, konuşma ve görünmezken bekleme hareketini durdur.
 - Acceptance: Hatalı isim veya eksik medya testte belirgin hata verir; iki göz kırpma için ayrı kayıt vardır. 12+3 zaman politikası üç platformda aynı, sessizlikte şaşkınlık/kızgınlık seçilmez. Sonuç build gerektirmeden ölçülür.
