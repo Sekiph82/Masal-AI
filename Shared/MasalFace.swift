@@ -175,10 +175,16 @@ import ContactsUI
     }
 
     private static func makeIdleOrder() -> [String] {
+        var random = SystemRandomNumberGenerator()
+        return makeIdleOrder(using: &random)
+    }
+
+    // Keep this policy pure to exercise the production shuffle without an app build.
+    private static func makeIdleOrder<R: RandomNumberGenerator>(using random: inout R) -> [String] {
         let candidates = ["soft_smile", "idle_wink_neutral", "idle_wink_smile"]
         var order: [String] = []
         for _ in 0..<24 {
-            var bag = candidates.shuffled()
+            var bag = candidates.shuffled(using: &random)
             if bag.first == order.last { bag.swapAt(0, 1) }
             if order.count == 23 * candidates.count && bag.last == order.first { bag.swapAt(1, 2) }
             order.append(contentsOf: bag)

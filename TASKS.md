@@ -16,11 +16,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: 2026-12-08 DONE: İki mevcut Preview kaynağı değişmedi; ikisi de 30 FPS/90 kare. Apple 1080 ifade karesi ve 24 ağız yaması üretti; Android seçiminde 6400 rastgele torba geçti. Açılış/konuşma değişmedi; cihaz derlenmedi.
 
 #### MAS-002 — Animasyon ve kaynak sözleşmesi için otomatik test
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-001
 - Work: İzinli klip kimlikleri, kaynak eşleşmesi, süre ve kare sayısı için tekrar çalıştırılabilir test yaz. Sabit rastgele tohumlarla torba sırasını, sınırda tekrar olmamasını ve üç adayın kapsanmasını doğrula. Düşünme, konuşma ve görünmezken bekleme hareketini durdur.
 - Acceptance: Hatalı isim veya eksik medya testte belirgin hata verir; iki göz kırpma için ayrı kayıt vardır. 12+3 zaman politikası üç platformda aynı, sessizlikte şaşkınlık/kızgınlık seçilmez. Sonuç build gerektirmeden ölçülür.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: Tools/check_idle.py: 12 medya akışı ve SHA geçti, Android 6400 tohumlu torba geçti; Apple kaynak ve süre kontrolü geçti. Swift test komutu hazır, bu ortamda Swift çalışmadı; cihaz kanıtı MAS-024/025.
 
 #### MAS-003 — Önceden eklenmiş mimik ve dudak altyapısı
 - Status: DONE
@@ -32,7 +32,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 ### Sprint 1.2 — Konuşma ve dudak doğruluğu
 
 #### MAS-004 — Türkçe tanımayı gerçek konuşma örnekleriyle ölç
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: Açık lisanslı gerçek Türkçe seslerden bir örnek seti ve ayrı "Saat kaç?", "Karıcım ara", "Evet ara" ve benzer ama geçersiz kısa komut seti için tekrarlanabilir bir ölçüm aracı kur. Kişisel ses kaydetme veya paylaşma; sentezlenmiş örnekleri gerçek konuşmaya katma. Önce kurulu modeli ölç, daha iyi çevrimdışı adayları aynı veriyle kıyasla.
 - Acceptance: Kaynak ve lisans, model sürümü, tutulan örnek sayısı, doğru komut, yanlış eylem adayı ve gecikme yayımlanabilir özetle kaydedilir. Hedef belirlenmeden "güvenilir" denmez; arama onayı korunur.
