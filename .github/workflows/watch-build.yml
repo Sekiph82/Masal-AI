@@ -1,0 +1,44 @@
+name: Apple Watch build check
+on:
+  push:
+    branches: [main]
+    paths: ['Masal/**', 'Companion/**', 'Masal.xcodeproj/**', '.github/workflows/watch-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: masal-watch-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  watch-build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive iPhone and Apple Watch targets (unsigned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project Masal.xcodeproj -scheme MasalInstaller \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Masal.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+      - name: Verify the embedded Watch app and media
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Masal.xcarchive/Products/Applications/Masal.app"
+          watch="$app/Watch/MasalWatch.app"
+          test -d "$watch"
+          test -f "$watch/Media/reply.wav"
+          test "$(find "$watch/Media/Reply" -name '*.jpg' | wc -l | tr -d ' ')" = 90
+          /usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$watch/Info.plist" | grep -Fx app.masal.ios.prototype
+          mkdir -p "$RUNNER_TEMP/unsigned/Payload"
+          ditto "$app" "$RUNNER_TEMP/unsigned/Payload/Masal.app"
+          (cd "$RUNNER_TEMP/unsigned" && zip -qry "$RUNNER_TEMP/Masal-unsigned.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Masal-unsigned-not-installable
+          path: ${{ runner.temp }}/Masal-unsigned.ipa
+          retention-days: 3
