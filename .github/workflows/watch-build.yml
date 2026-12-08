@@ -1,8 +1,6 @@
 name: Apple Watch build check
+# Manual only: do not start until end-to-end MASAL features are ready.
 on:
-  push:
-    branches: [main]
-    paths: ['Masal/**', 'Companion/**', 'Masal.xcodeproj/**', '.github/workflows/watch-build.yml']
   workflow_dispatch:
 permissions:
   contents: read
