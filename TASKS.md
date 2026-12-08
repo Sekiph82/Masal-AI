@@ -46,11 +46,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: Windows açılış yanıtı 9,54 sn ve 75 cue verdi. | 2026-12-08 DONE: 22 servis testi geçti. İki yeni Türkçe WAV (2,490 ve 3,042 sn): 23/29 hizalı ağız işareti, ikisinde de 5 MBP. Aralıklar ses içinde, çakışmasız, kapanışlar sıfır. qa_visemes.py ile tekrar üretilebilir; donanım testi değil.
 
 #### MAS-006 — Türkçe sesi ve mimiği bağımsız test et
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-005
 - Work: Windows çevrimdışı iki farklı yanıtla ses, hizalama ve ton etiketini kontrol et. En az bir nötr bilgi ve bir olumlu/üzücü senaryoda etiket → bir kez oynayan mimik ve nötr geri dönüşü doğrula. Eğer görüntü için sadece masaüstü önizleme varsa bunu açık yaz.
 - Acceptance: Hazır klip iki dinamik yanıtın yerine geçmez. Aynı sesin süre/viseme eşleşmesi, model olmadan yerel komut ve erişilemeyen sağlayıcıda nötr davranış belgelenir.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: Windows eSpeak+Vislign: nötr 3,569 sn/26 işaret; neşeli 2,565 sn/19 işaret; yapay sağlayıcı hatasından sonra kotasız saat 1,42 sn/9 işaret. Sesler yeni ve farklı; GPT/Claude ve görsel donanım testi yok.
 
 ## M2 — Sağlayıcılar ve Windows servisi
 
@@ -80,7 +80,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: KANAL OK ve PackLab #179 → MASAL-ISSUE-670990. Mobil cihazdan canlı göreve eşdeğer değil.
 
 #### MAS-010 — MASAL → GitHub Issue → Claude alımını sahte uçlarla sınat
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: MAS-009
 - Work: Test ortamında konuşma metniyle repo ve iş seçimi, görünürlük uyarısı, “başlat” onayı, tekrar denemede aynı Issue ve doğru proje kanalına dönüşü HTTP düzeyinde sınat. Başka repo içeriğini MASAL'a okutma.
 - Acceptance: Onaysız yazma yok, tekrar Issue yok, iptalde işlem yok, kanal hatasında aynı Issue kimliği korunur. Test gerçek Issue/Claude görevi yaratmaz.
