@@ -32,14 +32,14 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 ### Sprint 1.2 — Konuşma ve dudak doğruluğu
 
 #### MAS-004 — Türkçe tanımayı gerçek konuşma örnekleriyle ölç
-- Status: IN PROGRESS
+- Status: BLOCKED
 - Depends: -
 - Work: Açık lisanslı gerçek Türkçe seslerden bir örnek seti ve ayrı "Saat kaç?", "Karıcım ara", "Evet ara" ve benzer ama geçersiz kısa komut seti için tekrarlanabilir bir ölçüm aracı kur. Kişisel ses kaydetme veya paylaşma; sentezlenmiş örnekleri gerçek konuşmaya katma. Önce kurulu modeli ölç, daha iyi çevrimdışı adayları aynı veriyle kıyasla.
 - Acceptance: Kaynak ve lisans, model sürümü, tutulan örnek sayısı, doğru komut, yanlış eylem adayı ve gecikme yayımlanabilir özetle kaydedilir. Hedef belirlenmeden "güvenilir" denmez; arama onayı korunur.
-- Evidence: Canlı Windows “Saat kaç?” geçti; üç yapay saat örneği tanınmadı. Bunlar farklı testler.
+- Evidence: Canlı Windows “Saat kaç?” geçti; üç yapay saat örneği tanınmadı. Bunlar farklı testler. | 2026-12-08 BLOCKED: 24 gerçek FLEURS kaydı ölçüldü: small %14,04, tiny %38,01 WER (VAD açık). Araç ve sonuç Docs/TurkishSTT.md. Açılma koşulu: izinli gerçek kısa komutlar ve benzer negatifler; mevcut veri arama kabulünü karşılamaz. Üretim modeli değişmedi.
 
 #### MAS-005 — Vislign zaman çizelgesi sözleşmesini test et
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: En az iki farklı Türkçe yanıtın yerelde üretilen gerçek WAV çıktısını aynı metne hizala; cue sıralaması, PCM süresi ve MBP/rest kapanışı için otomatik kontroller ekle. Çakışan, taşan ve bilinmeyen şekilleri güvenli ele al.
 - Acceptance: Başlangıç ve bitişler ses süresinde, V4 açık ağız klibi konuşmaya karışmıyor, sessizlikte ve B/P/M seslerinde ağız kapalı. Dinamik WAV kanıtı canlı cihaz görüntüsü olarak sayılmaz.
