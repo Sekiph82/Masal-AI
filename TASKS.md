@@ -80,11 +80,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: KANAL OK ve PackLab #179 → MASAL-ISSUE-670990. Mobil cihazdan canlı göreve eşdeğer değil.
 
 #### MAS-010 — MASAL → GitHub Issue → Claude alımını sahte uçlarla sınat
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-009
 - Work: Test ortamında konuşma metniyle repo ve iş seçimi, görünürlük uyarısı, “başlat” onayı, tekrar denemede aynı Issue ve doğru proje kanalına dönüşü HTTP düzeyinde sınat. Başka repo içeriğini MASAL'a okutma.
 - Acceptance: Onaysız yazma yok, tekrar Issue yok, iptalde işlem yok, kanal hatasında aynı Issue kimliği korunur. Test gerçek Issue/Claude görevi yaratmaz.
-- Evidence: Birim düzeyinde önizleme, iptal ve tekrar testleri mevcut.
+- Evidence: Birim düzeyinde önizleme, iptal ve tekrar testleri mevcut. | 2026-12-08 DONE: Gerçek localhost HTTP + sahte GitHub/Claude testleri geçti. Yanlış oturum, görünürlük değişimi ve iptal yazmadı; tekrar aynı Issue kimliğini doğru projeye verdi. Harici servis çağrılmadı.
 
 #### MAS-011 — Bir canlı abonelik görevini doğrula
 - Status: OWNER APPROVAL
@@ -98,7 +98,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 ### Sprint 3.1 — Bağlantı ve güvenli hata durumları
 
 #### MAS-012 — Windows yerel kurulum ve kullanılabilirlik ön kontrolü
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: Mevcut yerel Python, ses modeli, eSpeak, hizalayıcı ve HTTPS ayarlarını kontrol eden rapor üret. Varsayılan olarak yalnız localhost; yapay zekâ çağrısı, mikrofon, özel anahtar gösterimi ve yükleme yok. PC uyku/kapalı durumunu ayrı engel olarak kaydet.
 - Acceptance: Yeniden çalıştırma aynı sonucu verir, eksik bileşenler ayrı gösterilir. Sertifika anahtarı depoya girmez; arka planda servis kurmak ön kontrolün işi değildir.
