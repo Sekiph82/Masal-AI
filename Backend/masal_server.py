@@ -155,7 +155,7 @@ class Synthesis:
             path = Path(tmp, "reply.wav")
             try:
                 subprocess.run(
-                    [self.executable, "-v", "tr+f3", "-s", "145", "-w", str(path), "--stdin"],
+                    [self.executable, "-b", "1", "-v", "tr+f3", "-s", "145", "-w", str(path), "--stdin"],
                     input=text, encoding="utf-8", capture_output=True, check=True, timeout=15,
                 )
                 raw = path.read_bytes()

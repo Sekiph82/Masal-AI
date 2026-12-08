@@ -189,6 +189,36 @@ class Flow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'certificate'):
             server('0.0.0.0',0,'t'*35,self.app)
 
+    def test_http_provider_failure_does_not_block_next_local_turn(self):
+        def offline(*_):
+            raise ProviderError("private detail")
+        self.app.answer = offline
+        with server("127.0.0.1", 0, "t"*35, self.app) as h:
+            thread = threading.Thread(target=h.serve_forever, daemon=True)
+            thread.start()
+            def post(generation):
+                body = {"session": self.id, "audio_wav": b64(voice()), "generation": generation}
+                req = urllib.request.Request(f"http://127.0.0.1:{h.server_port}/v1/turn",
+                                             data=json.dumps(body).encode(),
+                                             headers={"Authorization": "Bearer " + "t"*35})
+                with urllib.request.urlopen(req, timeout=2) as result:
+                    return json.load(result)
+            try:
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    post(1)
+                self.assertEqual(err.exception.code, 503)
+                with err.exception as failed:
+                    self.assertEqual(json.load(failed), {"error": "provider unavailable"})
+                self.text = "Saat kaç?"
+                r = post(2)
+                self.assertTrue(r["text"].startswith("Saat "))
+                self.assertIsNone(r["action"])
+                self.assertIsNone(post(1)["audio_wav"])
+                self.assertEqual(self.app.sessions, {})
+            finally:
+                h.shutdown()
+                thread.join(2)
+
     def test_http_turn(self):
         with server('127.0.0.1',0,'t'*35,self.app) as h:
             thread=threading.Thread(target=h.serve_forever,daemon=True)

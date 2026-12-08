@@ -1,6 +1,6 @@
 # MASAL · arka uç
 
-Windows’ta çalışan özel ağ servisi. Uygulama henüz bu servise bağlı değildir; şu an uygun istemcilerle konuşma protokolü sınanabilir.
+Windows’ta çalışan özel ağ servisi. iPhone, Android ve watchOS istemcileri aynı protokolü kullanır; cihazda uçtan uca doğrulama ayrıca yapılmalıdır.
 
 1. Ayrı bir Python 3.11 ortamı oluşturup `pip install -r requirements.txt` çalıştırın.
 2. Türkçe eSpeak NG’yi kurun ve gerekirse `MASAL_ESPEAK_EXE` yolunu ayarlayın. ChatGPT için Windows’ta Node.js 22.12+ ve Git ile `powershell -File .\ChatGPT\setup.ps1 -SignIn` çalıştırın. Açılan resmî tarayıcı sayfasında **MASAL AI** için ChatGPT plan kullanımına açıkça izin verin. Ayrı ücretli API anahtarı yoktur; uygun plan kotası geçerlidir. Kredi paylaşımı istemiyorsanız ChatGPT ayarlarında açmayın. Onay yoksa MASAL başka sağlayıcıya dönmez.
@@ -16,9 +16,9 @@ Her istekte `Authorization: Bearer …` ve `Content-Type: application/json`.
 
 - `POST /v1/opening`, gövde `{}`. Açılış metni, WAV, viseme zamanları, ifade.
 - `POST /v1/turn`, gövde `{"session":"cihazın-ürettiği-en-az-16-karakter","audio_wav":"base64..."}`. Girdi 16 kHz mono PCM16 WAV (en fazla 20 saniye). Çıktı `text`, `expression`, `audio_wav`, `visemes`, `action`.
-- İstemciler ayrıca `generation` alanında artan tur numarası yollayabilir. Düşük veya tekrar eden tur, geçmişe ve cihaz eylemlerine girmez.
+- İstemciler ayrıca `generation` alanında artan tur numarası yollayabilir. Düşük veya tekrar eden tur, geçmişe ve cihaz eylemlerine girmez. İsteğe bağlı `utc_offset_minutes` cihazın yerel saat farkını iletir. “Saat kaç?” gibi yerel saat komutları yapay zekâ kotası kullanmaz.
 - `visemes` saniye cinsinden `start,end` ve `shape,amount` içerir. Sessizlikte veya `MBP` anında ağız kapanır.
-- `action` ya boş ya da `{"type":"dial_contact","alias":"karıcım"}`. Cihaz lakabı kendi güvenli ayarından çözer ve sadece sistem arama akışını açar; arka uç numara görmez.
+- `action` ya boş ya da `{"type":"dial_contact","alias":"karıcım"}`. MASAL önce kimi arayacağını söyler ve “Evet ara” onayını bekler. Cihaz lakabı kendi güvenli ayarından çözer ve sadece sistem arama akışını açar; arka uç numara görmez.
 - Ses diskte oturum kaydı olarak tutulmaz. Metin oturum başına son dört konuşma turu kadar bellekte durur, yarım saat sonra kullanımdan düşer. Yerel TTS WAV geçici klasörden silinir. API sonuçları önbelleğe alınmamalı (açılış derlemesi yalnız sunucu belleğinde).
 
 ## Claude Code görev teslimi
