@@ -227,7 +227,7 @@ public final class MasalActivity extends Activity {
         VoiceTransport service = transport;
         request = new VoiceTransport.Call();
         VoiceTransport.Call q = request;
-        face.showMotion(wav == null ? "speech_ready" : "thinking");
+        face.showWaiting(wav == null);
         requestJob = api.submit(() -> {
             try {
                 VoiceTransport.Reply reply = wav == null ? service.opening(q) : service.turn(q, wav, ticket);

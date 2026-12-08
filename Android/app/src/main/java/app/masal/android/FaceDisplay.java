@@ -31,6 +31,15 @@ final class FaceDisplay extends FrameLayout {
     private MediaPlayer animation;
     private String clip;
     private boolean enabled;
+    private boolean idle;
+    private boolean clipLoops;
+    private final Runnable returnToListening = this::idleListening;
+    private final Runnable idleSmile = () -> {
+        if (idle && enabled) {
+            setClip("soft_smile", false);
+            postDelayed(returnToListening, 3000);
+        }
+    };
     private long clipTicket;
     private List<Cue> cues = new ArrayList<>();
     private MediaPlayer speech;
@@ -67,18 +76,47 @@ final class FaceDisplay extends FrameLayout {
 
     void setActive(boolean value) {
         enabled = value;
-        if (value) startMotion(); else stopMotion();
+        if (value) startMotion();
+        else { cancelIdle(); stopMotion(); }
     }
 
     void showMotion(String id) {
-        if (id == null ? clip != null : !id.equals(clip)) {
+        if ("listening".equals(id)) {
+            if (!idle) { idle = true; idleListening(); }
+            return;
+        }
+        cancelIdle();
+        setClip(id, false);
+    }
+
+    void showWaiting(boolean greeting) {
+        cancelIdle();
+        setClip(greeting ? "speech_ready" : "thinking", true);
+    }
+
+    private void idleListening() {
+        if (!idle || !enabled) return;
+        setClip("listening", true);
+        postDelayed(idleSmile, 12000);
+    }
+
+    private void cancelIdle() {
+        idle = false;
+        removeCallbacks(idleSmile);
+        removeCallbacks(returnToListening);
+    }
+
+    private void setClip(String id, boolean loop) {
+        if ((id == null ? clip != null : !id.equals(clip)) || clipLoops != loop) {
             clip = id;
+            clipLoops = loop;
             startMotion();
         }
         portrait.invalidate();
     }
 
     void startSpeech(MediaPlayer player, VoiceTransport.Reply reply) {
+        cancelIdle();
         stopMotion();
         this.speech = player;
         this.expression = reply.expression;
@@ -128,7 +166,7 @@ final class FaceDisplay extends FrameLayout {
             animation = p;
             p.setSurface(surface);
             p.setVolume(0f, 0f);
-            p.setLooping(true);
+            p.setLooping(clipLoops);
             p.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             p.setOnPreparedListener(current -> {
                 if (ticket != clipTicket || animation != current) return;
@@ -182,18 +220,24 @@ final class FaceDisplay extends FrameLayout {
             if (cues.get(m).start <= t) lo = m + 1; else hi = m;
         }
         Cue c = lo > 0 ? cues.get(lo - 1) : null;
-        if (c == null || t >= c.end || "MBP".equals(c.shape) || "rest".equalsIgnoreCase(c.shape)) {
+        if (c == null || t >= c.end || closed(c.shape)) {
             return new float[]{0, 1};
         }
         float openness;
         float width = 1;
         switch (c.shape.toUpperCase(java.util.Locale.ROOT)) {
-            case "AA": case "A": openness = 1f; break;
-            case "O": case "OU": openness = .7f; width = .63f; break;
-            case "U": case "UW": openness = .48f; width = .68f; break;
-            case "E": case "I": case "II": openness = .55f; width = 1.14f; break;
-            case "FV": openness = .14f; width = .84f; break;
-            default: openness = .36f;
+            case "AA": case "AH": case "A": openness = .96f; break;
+            case "OH": case "OW": case "O": case "OU": openness = .71f; width = .70f; break;
+            case "U": case "UW": case "W": case "UU": case "UO": openness = .49f; width = .73f; break;
+            case "EE": case "EH": case "E": openness = .64f; width = 1.10f; break;
+            case "II": case "IY": case "I": case "IH": openness = .34f; width = 1.10f; break;
+            case "FV": case "F": case "V": openness = .23f; width = 1.08f; break;
+            case "SZ": case "S": case "Z": case "CH": case "SH": case "JH": openness = .35f; break;
+            case "TD": openness = .31f; width = 1.10f; break;
+            case "KG": openness = .45f; break;
+            case "L": openness = .37f; break;
+            case "H": openness = .54f; break;
+            default: openness = .40f;
         }
         double ramp = Math.max(.009, Math.min(.032, (c.end - c.start) * .30));
         double attack = Math.min((t - c.start) / ramp, 1);
@@ -207,8 +251,14 @@ final class FaceDisplay extends FrameLayout {
 
     private static boolean joins(Cue a, Cue b) {
         return b.start - a.end < .019
-            && !"MBP".equals(a.shape) && !"MBP".equals(b.shape)
-            && !"rest".equalsIgnoreCase(a.shape) && !"rest".equalsIgnoreCase(b.shape);
+            && !closed(a.shape) && !closed(b.shape);
+    }
+
+    private static boolean closed(String shape) {
+        switch (shape.toUpperCase(java.util.Locale.ROOT)) {
+            case "MBP": case "REST": case "SIL": case "SP": case "SILENCE": return true;
+            default: return false;
+        }
     }
 
     private final class Portrait extends View {

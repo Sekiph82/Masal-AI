@@ -13,6 +13,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Stage V4 expressions and speech atlas
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          python3 -m venv "$RUNNER_TEMP/masal-assets"
+          "$RUNNER_TEMP/masal-assets/bin/python" -m pip install 'numpy<3' 'pillow<14' 'scipy<2'
+          "$RUNNER_TEMP/masal-assets/bin/python" Shared/prepare_apple_assets.py
       - name: Archive iPhone and Apple Watch targets (unsigned)
         shell: bash
         run: |
@@ -30,6 +38,11 @@ jobs:
           watch="$app/Watch/MasalWatch.app"
           test -d "$watch"
           test -f "$watch/Media/reply.wav"
+          for target in "$app" "$watch"; do
+            test -f "$target/Media/Expressions/manifest.json"
+            test "$(find "$target/Media/Expressions" -name '*.jpg' | wc -l | tr -d ' ')" = 900
+            test "$(find "$target/Media/SpeechAtlas" -name '*.png' | wc -l | tr -d ' ')" = 24
+          done
           test "$(find "$watch/Media/Reply" -name '*.jpg' | wc -l | tr -d ' ')" = 90
           /usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$watch/Info.plist" | grep -Fx app.masal.ios.prototype
           mkdir -p "$RUNNER_TEMP/unsigned/Payload"

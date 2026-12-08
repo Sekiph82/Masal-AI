@@ -75,15 +75,25 @@ import ContactsUI
                 let y = (canvas.height - side) / 2
                 let full = CGRect(x: x, y: y, width: side, height: side)
                 if let picture = visiblePicture(age: age) {
-                    ctx.draw(Image(uiImage: picture), in: full)
                     if model.phase == .speaking {
-                        // The underlying portrait and geometry are the approved closed neutral frame.
-                        let patch = CGRect(x: x + side * 140 / 336, y: y + side * 188 / 336,
-                                           width: side * 80 / 336, height: side * 66 / 336)
-                        let level = Int((min(1, max(0, pose.aperture)) * 8).rounded())
-                        if let picture = artwork.mouth(pose.width, level: level) {
-                            ctx.draw(Image(uiImage: picture), in: patch)
+                        // Keep portrait, glasses, and mouth on one transform. V4 clips
+                        // have their own mouth poses and must not underlie live speech.
+                        let mood = speechMotion(model.expression, age: age)
+                        ctx.drawLayer { layer in
+                            layer.translateBy(x: full.midX, y: full.midY)
+                            layer.rotate(by: .degrees(mood.tilt))
+                            layer.scaleBy(x: 1.025, y: 1.025)
+                            layer.translateBy(x: -full.midX, y: -full.midY + side * mood.lift)
+                            layer.draw(Image(uiImage: picture), in: full)
+                            let patch = CGRect(x: x + side * 140 / 336, y: y + side * 188 / 336,
+                                               width: side * 80 / 336, height: side * 66 / 336)
+                            let level = Int((min(1, max(0, pose.aperture)) * 8).rounded())
+                            if let mouth = artwork.mouth(pose.width, level: level) {
+                                layer.draw(Image(uiImage: mouth), in: patch)
+                            }
                         }
+                    } else {
+                        ctx.draw(Image(uiImage: picture), in: full)
                     }
                 }
             }
@@ -143,16 +153,32 @@ import ContactsUI
         case .speaking:
             picture = artwork.neutral
         case .thinking:
-            picture = artwork.frame(clip: age < 1.2 ? "speech_ready" : "thinking", time: age, loop: true)
+            picture = artwork.frame(clip: model.waitingForOpening ? "speech_ready" : "thinking", time: age, loop: true)
         case .listening:
             if age < 3, let expression = expressions[model.expression] {
                 picture = artwork.frame(clip: expression, time: age, loop: false)
             } else {
-                picture = artwork.frame(clip: "listening", time: age, loop: true)
+                let idleAge = (age - (expressions[model.expression] == nil ? 0 : 3))
+                    .truncatingRemainder(dividingBy: 15)
+                let smile = idleAge >= 12
+                picture = artwork.frame(clip: smile ? "soft_smile" : "listening",
+                                        time: smile ? idleAge - 12 : idleAge, loop: !smile)
             }
         default: picture = artwork.neutral
         }
         return picture ?? artwork.neutral
+    }
+
+    private func speechMotion(_ expression: String, age: Double) -> (tilt: Double, lift: CGFloat) {
+        let onset = min(1, age * 4)
+        let breath = sin(age * 2.1)
+        switch expression {
+        case "welcome", "smile", "joy": return ((0.7 + breath * 0.22) * onset, CGFloat(-0.002 * onset))
+        case "surprise": return (0, CGFloat(-0.006 * exp(-age * 2) * onset))
+        case "concern", "sad": return ((-0.8 + breath * 0.12) * onset, CGFloat(0.003 * onset))
+        case "serious": return (0, CGFloat(0.001 * onset))
+        default: return (0, CGFloat(breath * 0.001))
+        }
     }
 
     private let expressions = [

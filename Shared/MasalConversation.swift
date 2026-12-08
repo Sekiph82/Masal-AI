@@ -28,6 +28,7 @@ import WatchKit
     private var lastCueClock = 0.0
     private var audioRelease = Date.distantPast
     private(set) var phaseStart = Date()
+    private(set) var waitingForOpening = false
 
     func open(_ config: MasalPrivateConfiguration, greet: Bool = true) {
         if active && configuration == config { return }
@@ -80,6 +81,7 @@ import WatchKit
         case .began:
             // Mark the old reply stale before stopping the player, whose callback may still fire.
             invalidateSpeech()
+            expression = "neutral"
             fault = ""
             changePhase(.listening)
         case let .complete(wav):
@@ -91,6 +93,8 @@ import WatchKit
         guard active, let transport else { return }
         incoming?.cancel()
         let ticket = generation.next()
+        waitingForOpening = wav == nil
+        expression = "neutral"
         changePhase(.thinking)
         incoming = Task { [weak self] in
             do {
@@ -112,6 +116,7 @@ import WatchKit
     private func consume(_ reply: MasalVoiceReply, ticket: UInt64, allowDeviceAction: Bool) {
         expression = allowDeviceAction ? (Self.knownExpressions.contains(reply.expression) ? reply.expression : "neutral") : "welcome"
         guard let bytes = reply.audio else {
+            expression = "neutral"
             changePhase(.listening)
             return
         }
@@ -187,6 +192,7 @@ import WatchKit
     private func fail(_ message: String, stop: Bool) {
         if stop { close(resetGreeting: false) }
         fault = message
+        expression = "neutral"
         changePhase(stop ? .stopped : .listening)
         #if os(watchOS)
         WKInterfaceDevice.current().play(.failure)

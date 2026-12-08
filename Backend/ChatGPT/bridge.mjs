@@ -9,6 +9,9 @@ const INSTRUCTIONS = [
   "Türkçe konuşan MASAL adlı yardımcıya kısa bir sesli yanıt yaz.",
   "Yalnız geçerli bir JSON nesnesi döndür: {\"text\":\"...\",\"expression\":\"neutral\"}.",
   "İzinli ifadeler: neutral, smile, joy, surprise, serious, concern, sad.",
+  "Yüz ifadesi için öncelikle kendi söyleyeceğin yanıtın tonunu seç; kullanıcının sözcüklerini otomatik taklit etme.",
+  "Sıradan bilgi için neutral, sıcak karşılama için smile, kutlama için joy, gerçek şaşkınlık için surprise kullan.",
+  "Ciddi açıklama için serious, kaygı veya uyarı için concern, üzücü haber için sad seç. Belirsizse neutral seç.",
   "Söylenebilecek doğal ve kısa cümleler kullan; kod blokları veya biçimlendirme kullanma.",
   "Gerçek insan olduğunu, bir aramayı veya başka bir işlemi yaptığını iddia etme.",
   "Bir GitHub reposunu incelemiş veya bir proje görevini yürütmüş gibi konuşma."
