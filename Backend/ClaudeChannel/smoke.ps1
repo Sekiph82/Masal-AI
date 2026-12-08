@@ -1,0 +1,69 @@
+[CmdletBinding()]
+param([ValidateRange(1024,65535)][int]$Port=18791)
+$ErrorActionPreference='Stop'
+$Claude=Join-Path $HOME '.local\bin\claude.exe'
+if (-not (Test-Path -LiteralPath $Claude)) { throw 'Beklenen yerel Claude Code bulunamadı.' }
+$Node=(Get-Command node.exe -ErrorAction Stop).Source
+$auth=& $Claude auth status | ConvertFrom-Json
+if (!$auth.loggedIn -or $auth.authMethod -ne 'claude.ai') { throw 'Önce abonelik hesabıyla Claude Code’a giriş yap.' }
+$NodeVersion = & $Node --version
+if ([int]($NodeVersion.TrimStart('v').Split('.')[0]) -lt 22) { throw 'Node.js 22 veya üzeri gerekiyor.' }
+$channelPath=Join-Path $PSScriptRoot 'channel.mjs'
+$ConfigDir=Join-Path ([IO.Path]::GetTempPath()) ('masal-channel-test-'+[Guid]::NewGuid().ToString('N'))
+if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'node_modules\@modelcontextprotocol\sdk'))) {
+    Push-Location $PSScriptRoot
+    try { & npm.cmd ci --ignore-scripts --no-audit --no-fund; if ($LASTEXITCODE) { throw 'Yerel kanal bağımlılıkları kurulamadı.' } }
+    finally { Pop-Location }
+}
+$null=New-Item -ItemType Directory -Path $ConfigDir
+$config=Join-Path $ConfigDir 'channels.json'
+@{mcpServers=@{masal=@{command=$Node; args=@($channelPath)}}}|ConvertTo-Json -Depth 6 |
+  ForEach-Object { [IO.File]::WriteAllText($config,$_ ,(New-Object Text.UTF8Encoding($false))) }
+$token=[Guid]::NewGuid().ToString('N')+[Guid]::NewGuid().ToString('N')
+$jobId=[Guid]::NewGuid().ToString('N')
+$prevToken=$env:MASAL_CLAUDE_CHANNEL_TOKEN
+$prevPort=$env:MASAL_CLAUDE_CHANNEL_PORT
+$env:MASAL_CLAUDE_CHANNEL_TOKEN=$token
+$env:MASAL_CLAUDE_CHANNEL_PORT=[string]$Port
+$sender=$null
+try {
+    $sender=Start-Job -ArgumentList $Port,$token,$jobId -ScriptBlock {
+        param($Port,$token,$jobId)
+        $base="http://127.0.0.1:$Port/jobs"
+        $headers=@{Authorization="Bearer $token"}
+        $body=@{id=$jobId;text='MASAL channel smoke test. Do not read or modify any files. Reply with the report_masal tool for this job and the text KANAL OK. Do not use other tools.'}|ConvertTo-Json -Compress
+        $deadline=(Get-Date).AddMinutes(3)
+        $sent=$false
+        while (!$sent -and (Get-Date) -lt $deadline) {
+            try {
+                $res=Invoke-RestMethod -Method Post -Uri $base -Headers $headers -Body $body -ContentType 'application/json' -TimeoutSec 3 -ErrorAction Stop
+                $sent=($res.accepted -eq $true -and $res.id -eq $jobId)
+            } catch {}
+            if (!$sent) { Start-Sleep -Seconds 2 }
+        }
+        while ($sent -and (Get-Date) -lt $deadline) {
+            try {
+                $res=Invoke-RestMethod -Method Get -Uri "$base/$jobId" -Headers $headers -TimeoutSec 3 -ErrorAction Stop
+                if ($res.state -eq 'done' -and $res.text -match 'KANAL OK') { 'KANAL OK: Claude kanaldan mesajı aldı ve MASAL kanalına yanıt verdi.'; return }
+            } catch {}
+            Start-Sleep -Seconds 2
+        }
+        if ($sent) { 'Kanal teslimi kabul etti, ancak Claude yanıtı doğrulanmadı.' }
+        else { 'Kanal bağlantısı doğrulanmadı.' }
+    }
+    Write-Host 'Bu oturum boş bir geçici klasörde açılıyor. Repo, Issue veya derleme yok.'
+    Write-Host 'Claude yerel kanal onayı sorarsa yalnız masal kanalı için onayla. /mcp ile bağlantıyı kontrol et.'
+    Write-Host 'Claude test mesajını cevaplayınca /exit yaz. Sonuç bu pencerede yazdırılır.'
+    Push-Location $ConfigDir
+    try { & $Claude --mcp-config $config --strict-mcp-config --dangerously-load-development-channels server:masal }
+    finally { Pop-Location }
+    $null=Wait-Job $sender -Timeout 10
+    if ($sender.State -eq 'Completed') { Receive-Job $sender }
+    else { Write-Host 'Test yanıtı doğrulanmadan oturum kapandı.' }
+} finally {
+    if ($sender) { Stop-Job $sender -ErrorAction SilentlyContinue; Remove-Job $sender -Force -ErrorAction SilentlyContinue }
+    $env:MASAL_CLAUDE_CHANNEL_TOKEN=$prevToken
+    $env:MASAL_CLAUDE_CHANNEL_PORT=$prevPort
+    Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $ConfigDir -ErrorAction SilentlyContinue
+}
