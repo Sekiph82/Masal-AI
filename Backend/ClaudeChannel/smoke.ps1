@@ -1,18 +1,24 @@
 [CmdletBinding()]
 param([ValidateRange(1024,65535)][int]$Port=18791)
 $ErrorActionPreference='Stop'
-$Claude=Join-Path $HOME '.local\bin\claude.exe'
-if (-not (Test-Path -LiteralPath $Claude)) { throw 'Beklenen yerel Claude Code bulunamadı.' }
+# Use the exact Claude command and environment of the current PowerShell.
+$Claude=(Get-Command claude -ErrorAction Stop).Source
+if (-not $Claude) { throw 'Could not locate the active Claude Code executable.' }
 $Node=(Get-Command node.exe -ErrorAction Stop).Source
-$auth=& $Claude auth status | ConvertFrom-Json
-if (!$auth.loggedIn -or $auth.authMethod -ne 'claude.ai') { throw 'Önce abonelik hesabıyla Claude Code’a giriş yap.' }
+$authRaw = (& $Claude auth status | Out-String)
+$authExit = $LASTEXITCODE
+try { $auth = $authRaw | ConvertFrom-Json }
+catch { throw "Claude auth did not produce readable JSON (exit $authExit). Run claude auth status in this same window." }
+if ($auth.loggedIn -ne $true -or $auth.authMethod -ne 'claude.ai') {
+    throw "Expected subscription login from this shell. loggedIn=$($auth.loggedIn), authMethod=$($auth.authMethod), exit=$authExit. No test was sent."
+}
 $NodeVersion = & $Node --version
-if ([int]($NodeVersion.TrimStart('v').Split('.')[0]) -lt 22) { throw 'Node.js 22 veya üzeri gerekiyor.' }
+if ([int]($NodeVersion.TrimStart('v').Split('.')[0]) -lt 22) { throw 'Node.js 22 veya uzeri gerekiyor.' }
 $channelPath=Join-Path $PSScriptRoot 'channel.mjs'
 $ConfigDir=Join-Path ([IO.Path]::GetTempPath()) ('masal-channel-test-'+[Guid]::NewGuid().ToString('N'))
 if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'node_modules\@modelcontextprotocol\sdk'))) {
     Push-Location $PSScriptRoot
-    try { & npm.cmd ci --ignore-scripts --no-audit --no-fund; if ($LASTEXITCODE) { throw 'Yerel kanal bağımlılıkları kurulamadı.' } }
+    try { & npm.cmd ci --ignore-scripts --no-audit --no-fund; if ($LASTEXITCODE) { throw 'Yerel kanal bagimliliklari kurulamadi.' } }
     finally { Pop-Location }
 }
 $null=New-Item -ItemType Directory -Path $ConfigDir
@@ -44,22 +50,22 @@ try {
         while ($sent -and (Get-Date) -lt $deadline) {
             try {
                 $res=Invoke-RestMethod -Method Get -Uri "$base/$jobId" -Headers $headers -TimeoutSec 3 -ErrorAction Stop
-                if ($res.state -eq 'done' -and $res.text -match 'KANAL OK') { 'KANAL OK: Claude kanaldan mesajı aldı ve MASAL kanalına yanıt verdi.'; return }
+                if ($res.state -eq 'done' -and $res.text -match 'KANAL OK') { 'KANAL OK: Claude kanaldan mesaji aldi ve MASAL kanalina yanit verdi.'; return }
             } catch {}
             Start-Sleep -Seconds 2
         }
-        if ($sent) { 'Kanal teslimi kabul etti, ancak Claude yanıtı doğrulanmadı.' }
-        else { 'Kanal bağlantısı doğrulanmadı.' }
+        if ($sent) { 'Kanal teslimi kabul etti, ancak Claude yaniti dogrulanmadi.' }
+        else { 'Kanal baglantisi dogrulanmadi.' }
     }
-    Write-Host 'Bu oturum boş bir geçici klasörde açılıyor. Repo, Issue veya derleme yok.'
-    Write-Host 'Claude yerel kanal onayı sorarsa yalnız masal kanalı için onayla. /mcp ile bağlantıyı kontrol et.'
-    Write-Host 'Claude test mesajını cevaplayınca /exit yaz. Sonuç bu pencerede yazdırılır.'
+    Write-Host 'Bu oturum bos bir gecici klasorde aciliyor. Repo, Issue veya derleme yok.'
+    Write-Host 'Claude yerel kanal onayi sorarsa yalniz masal kanali icin onayla. /mcp ile baglantiyi kontrol et.'
+    Write-Host 'Claude test mesajini cevaplayinca /exit yaz. Sonuc bu pencerede yazdirilir.'
     Push-Location $ConfigDir
     try { & $Claude --mcp-config $config --strict-mcp-config --dangerously-load-development-channels server:masal }
     finally { Pop-Location }
     $null=Wait-Job $sender -Timeout 10
     if ($sender.State -eq 'Completed') { Receive-Job $sender }
-    else { Write-Host 'Test yanıtı doğrulanmadan oturum kapandı.' }
+    else { Write-Host 'Test yaniti dogrulanmadan oturum kapandi.' }
 } finally {
     if ($sender) { Stop-Job $sender -ErrorAction SilentlyContinue; Remove-Job $sender -Force -ErrorAction SilentlyContinue }
     $env:MASAL_CLAUDE_CHANNEL_TOKEN=$prevToken
