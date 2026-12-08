@@ -174,14 +174,14 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 ### Sprint 4.1 — Derleme öncesi kabul kapısı
 
 #### MAS-020 — Cihaz test planı ve yerel kontrol listesi
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: iPhone, Android ve Series 7 için ayrı matriste açılış, araya girme, mikrofon izni, arka plan, ekranın metinsiz kalması, ses çıkışı, iki cevap, mimikler ve ağ kopması senaryolarını yaz. Sürüm, sonuç ve kanıt alanı olsun.
 - Acceptance: Kod incelemesi/masaüstü testleri donanım kabulüyle karıştırılmaz. Arama senaryoları telefon yakın ve Wi‑Fi Arama olarak ayrı, arama başlatmadan ekran açılması ayrıca ölçülür.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: Docs/DeviceAcceptance.md: iPhone ve Android için 8 senaryo, Watch için 6 senaryo, ayrı ağ/Telefon ve kanıt formatı. Gerçek cihaz test edilmedi.
 
 #### MAS-021 — İmza ve derleme ön hazırlığını kontrol et
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: iPhone/Watch paket kimlikleri, eşleşme, 12 kliplik kaynak planı, imza gereksinimleri ve Android SDK beklentilerini kontrol et. Anahtarları/logları veya kişisel medyayı yeniden paylaşma. CI tetiklerinin manuel kaldığını kontrol et.
 - Acceptance: Gerçek build veya dağıtım olmadan eksik araç/cihaz ve onayların listesi hazır. IPA/APK bu görevde çıkmaz.
