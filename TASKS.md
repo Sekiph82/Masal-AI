@@ -149,18 +149,32 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: 2026-12-08 DONE: iOS tam izin/Android READ_CALENDAR ayrımı, dar veri akışı ve izin sınırı tasarlandı. Üç sentetik izin, gün sınırı ve yaz saati testi geçti. Gerçek takvim okunmadı veya izin açılmadı.
 
 #### MAS-019 — Loop için yalnız görüntüleme yolunu tasarla
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: Var olan Loop/Nightscout düzenine uygun, yalnız görüntüleme amaçlı en az izin ve veri kaynağını belirle. Güncellik, birim, veri yok ve bağlantı kesildi davranışını sentetik verilerle tasarla. Doz, bolus veya sağlık kararı kapsam dışı.
 - Acceptance: Yazma veya doz ucu yok. Gerçek hesaba bağlanmak, sağlık verisi okumak ve cihazda göstermek ayrıca sahibin onayı ve kaynak doğrulaması ister.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: Okuma-only Nightscout tasarımı; kaynak, birim, zaman, bağlantı ve veri yok/eskilik sözleşmesi iki sentetik testle sınandı. Gerçek kayıt, hesap veya doz işlevi yok.
+
+#### MAS-027 — İzinli takvim okumasını telefona bağla
+- Status: OWNER APPROVAL
+- Depends: MAS-018
+- Work: Onaydan sonra iPhone'da EventKit, Android'de yalnız READ_CALENDAR ile bugünkü etkinlikleri cihazdan oku. Dar kapsamlı tarih filtresi ve yapay zekâya gitmeden yerel Türkçe ses. Üçüncü taraf verisini loglama, oluşturma/değiştirme yapma.
+- Acceptance: Açılma koşulu: iOS'un geniş okuma izni ve Android'in okuma izni için açık kullanıcı kararı. Gerçek cihazda izin reddi, seçilen takvim ve yapay zekâya aktarılmama doğrulanır.
+- Evidence: Tasarım MAS-018; canlı erişim onayı henüz yok.
+
+#### MAS-028 — Loop okuma kaynağını kullanıcı onayıyla bağla
+- Status: OWNER APPROVAL
+- Depends: MAS-019
+- Work: Kullanıcı onaylı ve gerçekten veri alan kaynak doğrulandıktan sonra yalnız en yeni glikoz kaydını cihazdan oku. Kaynak, birim, güncellik kontrolü ve veri yok durumu; tedavi/doz/yazma yok.
+- Acceptance: Açılma koşulu: kaynak ve salt okunur erişim için açık onay. Yetki iptalinde okuma durur; eski kayıt yeni diye gösterilmez; veri AI sistemlerine gitmez.
+- Evidence: Tasarım MAS-019; gerçek kaynak ve yetki belirlenmedi.
 
 ## M4 — Cihaz kabulü ve dağıtım
 
 ### Sprint 4.1 — Derleme öncesi kabul kapısı
 
 #### MAS-020 — Cihaz test planı ve yerel kontrol listesi
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: iPhone, Android ve Series 7 için ayrı matriste açılış, araya girme, mikrofon izni, arka plan, ekranın metinsiz kalması, ses çıkışı, iki cevap, mimikler ve ağ kopması senaryolarını yaz. Sürüm, sonuç ve kanıt alanı olsun.
 - Acceptance: Kod incelemesi/masaüstü testleri donanım kabulüyle karıştırılmaz. Arama senaryoları telefon yakın ve Wi‑Fi Arama olarak ayrı, arama başlatmadan ekran açılması ayrıca ölçülür.
@@ -175,7 +189,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 
 #### MAS-022 — İlk imzalı test paketi için sahip onayı
 - Status: OWNER APPROVAL
-- Depends: MAS-002, MAS-004, MAS-006, MAS-008, MAS-011, MAS-014, MAS-015, MAS-017, MAS-018, MAS-019, MAS-020, MAS-021
+- Depends: MAS-002, MAS-004, MAS-006, MAS-008, MAS-011, MAS-014, MAS-015, MAS-017, MAS-018, MAS-019, MAS-020, MAS-021, MAS-027, MAS-028
 - Work: Code-complete kapsamını, açık cihaz risklerini ve imzalama/kurulum hedeflerini kullanıcıya sun. Onaysız GitHub Actions çalıştırma, yayınlama, IPA/APK oluşturma veya cihazdaki uygulamayı değiştirme.
 - Acceptance: Bağımlılıklar doğrulanmış ya da kapsam dışı bırakılması açıkça onaylanmış; iPhone/Watch ve Android için test paketi üretimine kullanıcı açık onay vermiş.
 - Evidence: Derleme bekletiliyor.
