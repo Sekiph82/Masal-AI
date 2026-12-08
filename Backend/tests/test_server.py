@@ -45,13 +45,32 @@ class Flow(unittest.TestCase):
         self.assertEqual(len(self.calls[1][1]),2)
         self.assertEqual(self.calls[2][1],[])
 
-    def test_call_is_exact_intent_and_never_sent_to_ai(self):
+    def test_call_is_exact_and_only_confirmed_in_its_own_session(self):
         self.text = "KARICIM'ı ara."
         r = self.app.turn(self.id,b64(voice()))
-        self.assertEqual(r['action'], {'type':'dial_contact','alias':'karıcım'})
-        self.assertEqual(self.calls,[])
-        self.text = "Karıcım’ı ara dedim mi?"
-        self.assertIsNone(self.app.turn(self.id,b64(voice()))['action'])
+        self.assertIsNone(r["action"])
+        self.assertIn("Karıcım’ı arayayım mı?", r["text"])
+        self.text = "Evet, ara."
+        self.assertIsNone(self.app.turn("b"*24,b64(voice()))["action"])
+        r = self.app.turn(self.id,b64(voice()))
+        self.assertEqual(r["action"], {"type":"dial_contact","alias":"karıcım"})
+        self.assertIsNone(self.app.turn(self.id,b64(voice()))["action"])
+        self.assertEqual(self.calls, [])
+
+    def test_repeated_alias_and_cancel_do_not_open_dialer(self):
+        self.text = "Karıcım, karıcım ara."
+        self.assertIn("arayayım mı", self.app.turn(self.id,b64(voice()))["text"])
+        self.text = "Hayır."
+        self.assertIn("iptal", self.app.turn(self.id,b64(voice()))["text"])
+        self.text = "Evet ara."
+        self.assertIsNone(self.app.turn(self.id,b64(voice()))["action"])
+        self.assertEqual(self.calls, [])
+        for phrase in ("Karıcım’ı ara dedim mi?", "Sarıcım ara", "Karıcım hara", "Karıcım ara değil"):
+            self.text = phrase
+            self.assertIsNone(self.app.turn(self.id,b64(voice()))["action"])
+        self.app.pending_calls[self.id] = 0
+        self.text = "Evet ara"
+        self.assertIsNone(self.app.turn(self.id,b64(voice()))["action"])
 
     def test_clock_uses_device_time_and_never_calls_ai(self):
         self.app.now = lambda: datetime(2026, 12, 8, 22, 5, tzinfo=timezone.utc)

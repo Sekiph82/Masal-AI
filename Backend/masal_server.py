@@ -33,7 +33,11 @@ MAX_BODY = 2_120_000
 MAX_SECONDS = 20
 EXPRESSIONS = frozenset(("neutral", "smile", "joy", "surprise", "serious", "concern", "sad"))
 SESSION_ID = re.compile(r"[a-zA-Z0-9_-]{16,80}\Z")
-CALL_ALIAS = re.compile(r"(?:lütfen\s+)?kar[ıi]c[ıi]m(?:['’\s]*[ıi])?\s+ara(?:r\s+m[ıi]s[ıi]n)?[.!?]*\Z")
+CALL_ALIAS = re.compile(r"(?:lütfen\s+)?(?:kar[ıi]c[ıi]m(?:[,.]+\s*|\s+))?kar[ıi]c[ıi]m(?:['’\s]*[ıi])?\s+ara(?:r\s+m[ıi]s[ıi]n)?[.!?]*\Z")
+
+
+CALL_CONFIRM = frozenset(("evet ara", "evet, ara", "aramayı onaylıyorum"))
+CALL_CANCEL = frozenset(("vazgeç", "iptal", "hayır", "arama"))
 
 
 class InputError(ValueError):
@@ -266,6 +270,7 @@ class Avatar:
         self.handoffs = handoffs
         self.channels = channels
         self.pending = OrderedDict()
+        self.pending_calls: OrderedDict[str, float] = OrderedDict()
         self.jobs = OrderedDict()
         self.modes: OrderedDict[str, float] = OrderedDict()
         self.sessions: OrderedDict[str, tuple[float, list[dict]]] = OrderedDict()
@@ -331,6 +336,28 @@ class Avatar:
         if not utterance or not current():
             return blank
         spoken = turkish_lower(utterance).strip(" .?!")
+        if utterance:
+            with self.lock:
+                if generation is not None and self.generations.get(sid, (0, -1))[1] != generation:
+                    return blank
+                now_mono = time.monotonic()
+                expires = self.pending_calls.pop(sid, 0)
+                waiting_call = expires > now_mono
+                requested_call = CALL_ALIAS.fullmatch(turkish_lower(utterance).strip()) is not None
+                if requested_call:
+                    self.pending_calls[sid] = now_mono + 30
+                    while len(self.pending_calls) > 24:
+                        self.pending_calls.popitem(last=False)
+            if requested_call:
+                reply = self._voice("Karıcım’ı arayayım mı? Onaylamak için evet ara de.", "neutral")
+                return reply if current() else blank
+            if spoken in CALL_CONFIRM:
+                reply = (self._voice("Arama ekranını açıyorum.", "neutral",
+                                     {"type": "dial_contact", "alias": "karıcım"}) if waiting_call else
+                         self._voice("Onay bekleyen bir arama yok.", "neutral"))
+                return reply if current() else blank
+            if waiting_call and spoken in CALL_CANCEL:
+                return self._voice("Aramayı iptal ettim.", "neutral") if current() else blank
         if " ".join(spoken.split()) in CLOCK_QUESTIONS:
             now = self.now()
             if utc_offset_minutes is not None:
@@ -438,10 +465,6 @@ class Avatar:
                 return self._voice("Claude Code için görev taslağını Windows'ta kaydettim.", "smile",
                     {"type":"local_project_draft","filename":filename})
             return self._voice("Claude Code kanalı henüz bağlı değil; görevi göndermedim.", "concern")
-        if CALL_ALIAS.fullmatch(turkish_lower(utterance).strip()):
-            voice = self._voice("Tamam, arama ekranını açıyorum.", "neutral",
-                               {"type": "dial_contact", "alias": "karıcım"})
-            return voice if current() else blank
         with self.lock:
             stamp, chat = self.sessions.get(sid, (0, []))
             history = list(chat) if time.monotonic() - stamp < 1800 else []
