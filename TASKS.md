@@ -142,14 +142,14 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: Sunucu birim testleri var; mobil ve akustik doğrulama açık.
 
 #### MAS-018 — Takvimde önce salt okunur işlevi tasarla
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: “Bugün takvimimde ne var?” örneği için iPhone ve Android'de sistem izniyle sadece gerekli gün/saat aralığını oku. İzin yoksa anlaşılır sesli hata; Windows/AI sağlayıcısına özel ayrıntı gönderme. Etkinlik oluşturma/değiştirme ayrı kapsam.
 - Acceptance: Sahte kayıtlarla saat dilimi, gün değişimi, boş takvim ve izin reddi geçer. Gerçek kişisel takvim okuma için ayrıca kullanıcı onayı ve cihaz testi gerekir.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: iOS tam izin/Android READ_CALENDAR ayrımı, dar veri akışı ve izin sınırı tasarlandı. Üç sentetik izin, gün sınırı ve yaz saati testi geçti. Gerçek takvim okunmadı veya izin açılmadı.
 
 #### MAS-019 — Loop için yalnız görüntüleme yolunu tasarla
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: -
 - Work: Var olan Loop/Nightscout düzenine uygun, yalnız görüntüleme amaçlı en az izin ve veri kaynağını belirle. Güncellik, birim, veri yok ve bağlantı kesildi davranışını sentetik verilerle tasarla. Doz, bolus veya sağlık kararı kapsam dışı.
 - Acceptance: Yazma veya doz ucu yok. Gerçek hesaba bağlanmak, sağlık verisi okumak ve cihazda göstermek ayrıca sahibin onayı ve kaynak doğrulaması ister.
