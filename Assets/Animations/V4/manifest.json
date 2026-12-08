@@ -90,6 +90,24 @@
       "source": "triptych / center",
       "video": "smile_wink.mp4",
       "sha256": "b5ff49fbe176adee0f967b5fe19472ea63b78fa1ab8a397a0cb1dd53fef18af6"
+    },
+    {
+      "id": "idle_wink_neutral",
+      "name": "Nötr tek göz kırpma",
+      "motion": "Onaylı tek göz kırpma; yalnızca bekleme sırasında",
+      "source": "Preview/Tek_Goz_Notr.mp4",
+      "video": "idle_wink_neutral.mp4",
+      "preview_file": "Tek_Goz_Notr.mp4",
+      "sha256": "11b6f0462fd346a954d74232179fbd95562bc46568baf01a9d84fe897d3799dc"
+    },
+    {
+      "id": "idle_wink_smile",
+      "name": "Gülümseyen tek göz kırpma",
+      "motion": "Onaylı tek göz kırpma; yalnızca bekleme sırasında",
+      "source": "Preview/Tek_Goz_Gulumseme.mp4",
+      "video": "idle_wink_smile.mp4",
+      "preview_file": "Tek_Goz_Gulumseme.mp4",
+      "sha256": "dd8e0754976145c5efbe7173802e32d4ad366ee95c1f1a83499c97c19b3efde1"
     }
   ],
   "set": "V4",

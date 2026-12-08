@@ -63,6 +63,7 @@ import ContactsUI
     @State private var configure = false
     @State private var suspended = false
     @State private var tapStarted = false
+    @State private var idleOrder = Self.makeIdleOrder()
 
     var body: some View {
         let isAnimating = model.phase == .listening || model.phase == .thinking || model.phase == .speaking
@@ -117,6 +118,9 @@ import ContactsUI
             else { startIfReady() }
             #endif
         }
+        .onChange(of: model.phase) { _, phase in
+            if phase == .listening { idleOrder = Self.makeIdleOrder() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 suspended = false
@@ -158,15 +162,28 @@ import ContactsUI
             if age < 3, let expression = expressions[model.expression] {
                 picture = artwork.frame(clip: expression, time: age, loop: false)
             } else {
-                let idleAge = (age - (expressions[model.expression] == nil ? 0 : 3))
-                    .truncatingRemainder(dividingBy: 15)
-                let smile = idleAge >= 12
-                picture = artwork.frame(clip: smile ? "soft_smile" : "listening",
-                                        time: smile ? idleAge - 12 : idleAge, loop: !smile)
+                let idleElapsed = max(0, age - (expressions[model.expression] == nil ? 0 : 3))
+                let slot = Int(idleElapsed / 15) % idleOrder.count
+                let elapsed = idleElapsed.truncatingRemainder(dividingBy: 15)
+                let gesture = elapsed >= 12
+                picture = artwork.frame(clip: gesture ? idleOrder[slot] : "listening",
+                                        time: gesture ? elapsed - 12 : elapsed, loop: !gesture)
             }
         default: picture = artwork.neutral
         }
         return picture ?? artwork.neutral
+    }
+
+    private static func makeIdleOrder() -> [String] {
+        let candidates = ["soft_smile", "idle_wink_neutral", "idle_wink_smile"]
+        var order: [String] = []
+        for _ in 0..<24 {
+            var bag = candidates.shuffled()
+            if bag.first == order.last { bag.swapAt(0, 1) }
+            if order.count == 23 * candidates.count && bag.last == order.first { bag.swapAt(1, 2) }
+            order.append(contentsOf: bag)
+        }
+        return order
     }
 
     private func speechMotion(_ expression: String, age: Double) -> (tilt: Double, lift: CGFloat) {

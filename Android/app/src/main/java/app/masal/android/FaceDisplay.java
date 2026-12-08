@@ -33,10 +33,11 @@ final class FaceDisplay extends FrameLayout {
     private boolean enabled;
     private boolean idle;
     private boolean clipLoops;
+    private final IdleGestures idleGestures = new IdleGestures();
     private final Runnable returnToListening = this::idleListening;
-    private final Runnable idleSmile = () -> {
+    private final Runnable playIdleGesture = () -> {
         if (idle && enabled) {
-            setClip("soft_smile", false);
+            setClip(idleGestures.next(), false);
             postDelayed(returnToListening, 3000);
         }
     };
@@ -97,12 +98,12 @@ final class FaceDisplay extends FrameLayout {
     private void idleListening() {
         if (!idle || !enabled) return;
         setClip("listening", true);
-        postDelayed(idleSmile, 12000);
+        postDelayed(playIdleGesture, 12000);
     }
 
     private void cancelIdle() {
         idle = false;
-        removeCallbacks(idleSmile);
+        removeCallbacks(playIdleGesture);
         removeCallbacks(returnToListening);
     }
 

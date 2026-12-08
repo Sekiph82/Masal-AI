@@ -40,7 +40,7 @@ jobs:
           test -f "$watch/Media/reply.wav"
           for target in "$app" "$watch"; do
             test -f "$target/Media/Expressions/manifest.json"
-            test "$(find "$target/Media/Expressions" -name '*.jpg' | wc -l | tr -d ' ')" = 900
+            test "$(find "$target/Media/Expressions" -name '*.jpg' | wc -l | tr -d ' ')" = 1080
             test "$(find "$target/Media/SpeechAtlas" -name '*.png' | wc -l | tr -d ' ')" = 24
           done
           test "$(find "$watch/Media/Reply" -name '*.jpg' | wc -l | tr -d ' ')" = 90

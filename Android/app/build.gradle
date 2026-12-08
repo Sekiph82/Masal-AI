@@ -7,6 +7,13 @@ def stageV4 = tasks.register('stageMasalV4', Sync) {
         include '*.mp4', 'manifest.json'
         into 'Expressions/V4'
     }
+    from(rootProject.file('../Preview')) {
+        include 'Tek_Goz_Notr.mp4', 'Tek_Goz_Gulumseme.mp4'
+        rename { String name ->
+            name == 'Tek_Goz_Notr.mp4' ? 'idle_wink_neutral.mp4' : 'idle_wink_smile.mp4'
+        }
+        into 'Expressions/V4'
+    }
     into layout.buildDirectory.dir('generated/masal-v4')
 }
 android {

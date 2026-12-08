@@ -64,16 +64,22 @@ def expressions(dest: Path, source: Path) -> None:
     dest.mkdir(exist_ok=True, parents=True)
     manifest = json.loads((source / "manifest.json").read_bytes())
     assert (manifest["set"], manifest["fps"], manifest["frames_per_clip"]) == ("V4", 30, 90)
-    assert len(manifest["assets"]) == 10
-    allowed = {"listening", "thinking", "speech_ready", "soft_smile", "joy", "surprise", "serious", "concern", "sad", "smile_wink"}
+    assert len(manifest["assets"]) == 12
+    allowed = {"listening", "thinking", "speech_ready", "soft_smile", "joy", "surprise", "serious", "concern", "sad", "smile_wink",
+               "idle_wink_neutral", "idle_wink_smile"}
     assert {e["id"] for e in manifest["assets"]} == allowed
+    approved_previews = {"idle_wink_neutral": "Tek_Goz_Notr.mp4",
+                         "idle_wink_smile": "Tek_Goz_Gulumseme.mp4"}
     for entry in manifest["assets"]:
-        clip = source / (entry["id"] + ".mp4")
+        preview_file = approved_previews.get(entry["id"])
+        if preview_file != entry.get("preview_file"):
+            raise ValueError("Unexpected source for " + entry["id"])
+        clip = ROOT / "Preview" / preview_file if preview_file else source / (entry["id"] + ".mp4")
         if hashlib.sha256(clip.read_bytes()).hexdigest() != entry["sha256"]:
             raise ValueError(f"V4 clip checksum changed: {clip}")
         frames = dest / entry["id"]
         frames.mkdir()
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(clip), "-vf", "fps=30",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(clip), "-vf", f"scale={S}:{S}:flags=lanczos,fps=30",
                         "-frames:v", "90", "-an", "-threads", "1", "-q:v", "3",
                         "-start_number", "0", str(frames / "%03d.jpg")], check=True)
         numbered = sorted(frames.glob("*.jpg"))

@@ -9,11 +9,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 ### Sprint 1.1 — Animasyon politikası ve onaylı içerik
 
 #### MAS-001 — Onaylı iki tek göz kırpmayı bekleme sırasına al
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: `Preview/Tek_Goz_Notr.mp4` ve `Preview/Tek_Goz_Gulumseme.mp4` dosyalarını doğrudan kullan. Sağ/sol için yeni klip üretme; iki varyant nötr ve gülümseyen. V4'ün onaylı on ifadesini değiştirme. Android ve iOS/watchOS kaynak hazırlığına varyantları bağla.
 - Acceptance: 12 sn dinleme → 3 sn karışık seçim (hafif gülümseme, nötr tek göz, gülümseyen tek göz) → yeniden dinleme. Üçlü torbada her aday bir kez ve aynı klip art arda değil. Açılış/düşünme/yanıt sırası ve araya girme önceliği değişmez. İki mevcut kaynak hash'i ve paketleme öncesi medya kontrolleri doğrulanır; APK/IPA üretilmez.
-- Evidence: -
+- Evidence: 2026-12-08 DONE: İki mevcut Preview kaynağı değişmedi; ikisi de 30 FPS/90 kare. Apple 1080 ifade karesi ve 24 ağız yaması üretti; Android seçiminde 6400 rastgele torba geçti. Açılış/konuşma değişmedi; cihaz derlenmedi.
 
 #### MAS-002 — Animasyon ve kaynak sözleşmesi için otomatik test
 - Status: OPEN
