@@ -39,14 +39,14 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Evidence: Canlı Windows “Saat kaç?” geçti; üç yapay saat örneği tanınmadı. Bunlar farklı testler. | 2026-12-08 BLOCKED: 24 gerçek FLEURS kaydı ölçüldü: small %14,04, tiny %38,01 WER (VAD açık). Araç ve sonuç Docs/TurkishSTT.md. Açılma koşulu: izinli gerçek kısa komutlar ve benzer negatifler; mevcut veri arama kabulünü karşılamaz. Üretim modeli değişmedi.
 
 #### MAS-005 — Vislign zaman çizelgesi sözleşmesini test et
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: -
 - Work: En az iki farklı Türkçe yanıtın yerelde üretilen gerçek WAV çıktısını aynı metne hizala; cue sıralaması, PCM süresi ve MBP/rest kapanışı için otomatik kontroller ekle. Çakışan, taşan ve bilinmeyen şekilleri güvenli ele al.
 - Acceptance: Başlangıç ve bitişler ses süresinde, V4 açık ağız klibi konuşmaya karışmıyor, sessizlikte ve B/P/M seslerinde ağız kapalı. Dinamik WAV kanıtı canlı cihaz görüntüsü olarak sayılmaz.
-- Evidence: Windows açılış yanıtı 9,54 sn ve 75 cue verdi.
+- Evidence: Windows açılış yanıtı 9,54 sn ve 75 cue verdi. | 2026-12-08 DONE: 22 servis testi geçti. İki yeni Türkçe WAV (2,490 ve 3,042 sn): 23/29 hizalı ağız işareti, ikisinde de 5 MBP. Aralıklar ses içinde, çakışmasız, kapanışlar sıfır. qa_visemes.py ile tekrar üretilebilir; donanım testi değil.
 
 #### MAS-006 — Türkçe sesi ve mimiği bağımsız test et
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: MAS-005
 - Work: Windows çevrimdışı iki farklı yanıtla ses, hizalama ve ton etiketini kontrol et. En az bir nötr bilgi ve bir olumlu/üzücü senaryoda etiket → bir kez oynayan mimik ve nötr geri dönüşü doğrula. Eğer görüntü için sadece masaüstü önizleme varsa bunu açık yaz.
 - Acceptance: Hazır klip iki dinamik yanıtın yerine geçmez. Aynı sesin süre/viseme eşleşmesi, model olmadan yerel komut ve erişilemeyen sağlayıcıda nötr davranış belgelenir.

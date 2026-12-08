@@ -7,6 +7,8 @@ import hmac
 import importlib
 import io
 import json
+import math
+import heapq
 import os
 import re
 import ssl
@@ -143,6 +145,55 @@ class ChatGPTConversation:
             raise ProviderError("ChatGPT plan connection unavailable") from e
 
 
+CLOSED_VISEMES = frozenset(("REST", "MBP", "SIL", "SP", "SILENCE"))
+PLAYABLE_VISEMES = CLOSED_VISEMES | frozenset(("AA", "E", "II", "O", "U", "FV", "TD", "SZ", "CH", "KG", "L", "H"))
+
+
+def normalize_visemes(cues, duration: float) -> list[dict]:
+    """Clip to the actual audio, sort, and preserve lip seals over overlaps."""
+    edges = {}
+    for index, cue in enumerate(cues):
+        if index >= 1600:
+            raise ValueError("too many mouth cues")
+        try:
+            start, end = float(cue["start"]), float(cue["end"])
+            amount = float(cue.get("alpha", 1))
+            shape = str(cue["viseme"]).upper()
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+        if not all(math.isfinite(n) for n in (start, end, amount)):
+            continue
+        start, end = max(0.0, start), min(duration, end)
+        if start >= end:
+            continue
+        if shape not in PLAYABLE_VISEMES:
+            shape = "REST"
+        if shape in CLOSED_VISEMES:
+            amount = 0.0
+        else:
+            amount = min(1.0, max(0.0, amount))
+        priority = 0 if shape == "MBP" else 1 if shape in CLOSED_VISEMES else 2
+        edges.setdefault(start, []).append((priority, -start, index, end, shape, amount))
+        edges.setdefault(end, [])
+    times = sorted(edges)
+    result, active = [], []
+    for start, end in zip(times, times[1:]):
+        for candidate in edges[start]:
+            heapq.heappush(active, candidate)
+        while active and active[0][3] <= start:
+            heapq.heappop(active)
+        if not active:
+            continue
+        shape, amount = active[0][4:]
+        if result and result[-1]["end"] == start and (result[-1]["shape"], result[-1]["amount"]) == (shape, amount):
+            result[-1]["end"] = end
+        else:
+            result.append({"start": start, "end": end, "shape": shape, "amount": amount})
+    if len(result) > 1600:
+        raise ValueError("normalized mouth timeline too large")
+    return result
+
+
 class Synthesis:
     """Synthesize locally and align the actual waveform, with no approximated lip cues."""
     def __init__(self, executable: str, align_module: str):
@@ -162,12 +213,7 @@ class Synthesis:
                 pcm, rate, duration = read_pcm(raw, 45)
                 with self.lock:
                     cues = self.model.finalize(self.model.align_visemes_ex(pcm, rate, text)["cues"])
-                result = [
-                    {"start": max(0, float(c["start"])), "end": min(duration, float(c["end"])),
-                     "shape": str(c["viseme"]), "amount": min(1, max(0, float(c.get("alpha", 1))))}
-                    for c in cues
-                ]
-                return raw, [c for c in result if c["start"] < c["end"]]
+                return raw, normalize_visemes(cues, duration)
             except (OSError, subprocess.SubprocessError, ValueError, KeyError, RuntimeError) as e:
                 raise ProviderError("voice or lip alignment unavailable") from e
 
