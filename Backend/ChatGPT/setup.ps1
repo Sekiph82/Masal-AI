@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$DevKitPath = (Join-Path $env:LOCALAPPDATA 'MasalAI\siwc-devkit'), [switch]$SignIn, [switch]$Verify)
+param([string]$DevKitPath = (Join-Path $env:LOCALAPPDATA 'MasalAI\siwc-devkit-vetted'), [switch]$SignIn, [switch]$Verify)
 $ErrorActionPreference='Stop'
 $commit='0a36fefeb913055c8c7a1a29b63d82b96b2e841a'
 $Node=(Get-Command node.exe -ErrorAction Stop).Source
@@ -22,9 +22,23 @@ try {
         & git checkout --detach $commit
         if ($LASTEXITCODE) { throw 'Could not check out the pinned official DevKit revision.' }
     }
-    if ($actual -ne $commit -or -not (Test-Path -LiteralPath 'packages\local\dist\index.js')) {
-        & npm.cmd ci
-        if ($LASTEXITCODE) { throw 'Could not install official DevKit dependencies.' }
+    $httpPkg='node_modules\undici\package.json'
+    $installed=if (Test-Path -LiteralPath $httpPkg) { (Get-Content -LiteralPath $httpPkg -Raw | ConvertFrom-Json).version } else { '' }
+    if ($actual -ne $commit -or $installed -ne '7.30.5' -or -not (Test-Path -LiteralPath 'packages\local\dist\index.js')) {
+        & npm.cmd pkg set overrides.undici=7.30.5
+        if ($LASTEXITCODE) { throw 'Could not configure the scoped HTTP security update.' }
+        & npm.cmd update undici --package-lock-only --ignore-scripts --no-audit --no-fund
+        if ($LASTEXITCODE) { throw 'Could not apply the scoped HTTP security update.' }
+        & npm.cmd ci --ignore-scripts --no-audit --no-fund
+        if ($LASTEXITCODE) { throw 'Could not install the DevKit dependency lock.' }
+    }
+    $effective=(Get-Content -LiteralPath $httpPkg -Raw | ConvertFrom-Json).version
+    if ($effective -ne '7.30.5') { throw 'ChatGPT sign-in stopped: the patched HTTP library is not installed.' }
+    $audit=(& npm.cmd audit --omit=dev -w '@siwc/local' --json | Out-String) | ConvertFrom-Json
+    if ($null -eq $audit.metadata.vulnerabilities -or $audit.metadata.vulnerabilities.high -gt 0 -or $audit.metadata.vulnerabilities.critical -gt 0) {
+        throw 'ChatGPT sign-in stopped: DevKit production audit did not pass.'
+    }
+    if (-not (Test-Path -LiteralPath 'packages\local\dist\index.js') -or $installed -ne '7.30.5') {
         & npm.cmd run build -w '@siwc/local'
         if ($LASTEXITCODE) { throw 'Could not prepare the local DevKit module.' }
     }
