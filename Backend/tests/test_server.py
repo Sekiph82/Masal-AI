@@ -72,6 +72,18 @@ class Flow(unittest.TestCase):
         self.text = "Evet ara"
         self.assertIsNone(self.app.turn(self.id,b64(voice()))["action"])
 
+    def test_near_matches_never_prompt_or_confirm_a_call(self):
+        for phrase in ("Sarıcım ara", "Sarıcığım ara", "Karıcım hara", "Aracım para",
+                       "Evet  ara.", "Evet\tara.", "Evet,ara."):
+            with self.subTest(phrase=phrase):
+                self.text = "Karıcım ara"
+                self.assertIn("arayayım mı", self.app.turn(self.id, b64(voice()))["text"])
+                self.text = phrase
+                reply = self.app.turn(self.id, b64(voice()))
+                self.assertIsNone(reply["action"])
+                self.assertNotIn("arayayım mı", reply["text"])
+                self.assertNotIn(self.id, self.app.pending_calls)
+
     def test_clock_uses_device_time_and_never_calls_ai(self):
         self.app.now = lambda: datetime(2026, 12, 8, 22, 5, tzinfo=timezone.utc)
         for phrase in ("Saat kaç?", "Saati göster.", "saati soyle", "SAAT KAÇ?"):

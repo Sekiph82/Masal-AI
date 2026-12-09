@@ -58,6 +58,19 @@ CLOCK_QUESTIONS = frozenset(("saat kaç", "saat kac", "saati göster", "saati go
                             "saati söyle", "saati soyle", "şu an saat kaç", "su an saat kac"))
 
 
+def parse_local_command(utterance: str) -> tuple[str, str]:
+    """Return the normalized speech and its stateless clock/call/confirm class."""
+    lowered = turkish_lower(utterance)
+    spoken = lowered.strip(" .?!")
+    if CALL_ALIAS.fullmatch(lowered.strip()):
+        return spoken, "call"
+    if spoken in CALL_CONFIRM:
+        return spoken, "confirm"
+    if " ".join(spoken.split()) in CLOCK_QUESTIONS:
+        return spoken, "clock"
+    return spoken, "none"
+
+
 def clock_reply(now: datetime) -> str:
     return f"Saat {now.hour}." if now.minute == 0 else f"Saat {now.hour}, {now.minute}."
 
@@ -381,7 +394,7 @@ class Avatar:
             raise ProviderError("speech recognition unavailable") from e
         if not utterance or not current():
             return blank
-        spoken = turkish_lower(utterance).strip(" .?!")
+        spoken, command_class = parse_local_command(utterance)
         if utterance:
             with self.lock:
                 if generation is not None and self.generations.get(sid, (0, -1))[1] != generation:
@@ -389,7 +402,7 @@ class Avatar:
                 now_mono = time.monotonic()
                 expires = self.pending_calls.pop(sid, 0)
                 waiting_call = expires > now_mono
-                requested_call = CALL_ALIAS.fullmatch(turkish_lower(utterance).strip()) is not None
+                requested_call = command_class == "call"
                 if requested_call:
                     self.pending_calls[sid] = now_mono + 30
                     while len(self.pending_calls) > 24:
@@ -397,14 +410,14 @@ class Avatar:
             if requested_call:
                 reply = self._voice("Karıcım’ı arayayım mı? Onaylamak için evet ara de.", "neutral")
                 return reply if current() else blank
-            if spoken in CALL_CONFIRM:
+            if command_class == "confirm":
                 reply = (self._voice("Arama ekranını açıyorum.", "neutral",
                                      {"type": "dial_contact", "alias": "karıcım"}) if waiting_call else
                          self._voice("Onay bekleyen bir arama yok.", "neutral"))
                 return reply if current() else blank
             if waiting_call and spoken in CALL_CANCEL:
                 return self._voice("Aramayı iptal ettim.", "neutral") if current() else blank
-        if " ".join(spoken.split()) in CLOCK_QUESTIONS:
+        if command_class == "clock":
             now = self.now()
             if utc_offset_minutes is not None:
                 now = now.astimezone(timezone(timedelta(minutes=utc_offset_minutes)))

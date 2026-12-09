@@ -17,7 +17,9 @@ python Backend/benchmark_turkish_stt.py --fleurs-tsv /path/test.tsv \
   --model small /path/faster-whisper-small --model tiny /path/faster-whisper-tiny
 ```
 
-Varsa `--commands-jsonl /path/commands.jsonl` ekle. VAD açık ve kapalı aynı veride, Türkçe ve aynı çözme ayarlarıyla karşılaştırılır. Süreler yükleme/ısınma ve paket taşımayı kapsamaz; sunucu ölçümü Windows cihazı gecikmesi sayılmaz.
+Varsa `--commands-jsonl /path/commands.jsonl` ekle. `--nickname-ab` aynı model, ses dosyası ve VAD ayarıyla iki kol çalıştırır: `baseline` (ipucu yok) ve `nickname_prompt` (yalnız testte “Karıcım, karıcım.”). Çıktıda `intent_matrix` beklenen komut → duyulan komut sayısıdır; saat, arama isteği, arama onayı ve diğer sözler ayrı satırlardır. Yanlış arama isteği ve yanlış onay adayı ayrı sayılır. Aday sayısı gerçek arama sayısı değildir: bir onay cümlesi yalnız aynı oturumda bekleyen arama varsa işe yarar.
+
+Metin sınıflandırması canlı sunucuyla ortaktır. Örneğin “Saat   kaç?” kabul edilir; “Evet  ara” onay sayılmaz. Yeni ölçüm, canlı tanımadaki gibi önceki metin koşullamasını faster-whisper varsayılanına bırakır; Aralık 8 tablosu önceki, koşullama kapalı ölçümdür. VAD açık kol canlı ayarla eşleşir; VAD kapalı kol sadece kıyas içindir. Süreler yükleme/ısınma ve paket taşımayı kapsamaz; sunucu ölçümü Windows cihazı gecikmesi sayılmaz.
 
 **Önerilen arama kabul kapısı:** En az 20 geçerli kısa örnek ve 20 benzer geçersiz örnekte ayrı ölçüm al; geçerli komutta en az %90 tanıma ve yanlış arama/onay adayında sıfır hata hedefle. Bu küçük deneme gerçek kullanım garantisi değildir; kişi eşleştirmesi ve açık “Evet ara” onayı her hâlükârda kalır. Veri yoksa arama tanımasını doğrulanmış sayma ve üretim modelini yalnız genel WER ölçüsüne dayanarak değiştirme.
 
@@ -33,3 +35,7 @@ Bulut CPU, 4 işlem iş parçacığı, int8, 24 aynı kayıt / 463 kelime. Aşa�
 | tiny | Kapalı | %41,04 (190/463) | 0,486 sn |
 
 Dört koşulda da bu genel konuşma kayıtlarından arama/onay adayı çıkmadı. Gerçek kısa komut örneği **0**: bu sonuç arama kabulünü karşılamaz. Small + VAD açık korunacak, tiny üretime geçirilmedi. Tekrar üretim için model revizyonları small `536b066`, tiny `d90ca5f`; kaynak TSV SHA-256 `52adb452a258976a2428da88fe7ac4d9bce27d4c10f9358ba3acf48a9b59577a`, arşiv SHA-256 `a7db7a681e4460d2922626bf2037ddc1a9146efba27d78bfc9543250eabc3a09`.
+
+## Lakap ipucu A/B — 9 Aralık 2026
+
+Aynı arşiv ve model revizyonuyla `--count 6 --nickname-ab` çalıştı. 6 genel FLEURS kaydı, 96 sözcük. VAD açıkken ipucusuz 13, ipucuyla 12 kelime hatası; VAD kapalıyken sırasıyla 12 ve 13. Hiçbir kolda yanlış arama ya da onay adayı çıkmadı. Bu örneklerde hedef kısa komut yok; sonuç ipucunun arama komutunu iyileştirdiğini göstermez. Canlı tanıma ayarları değişmedi.

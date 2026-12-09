@@ -38,6 +38,13 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Acceptance: Kaynak ve lisans, model sürümü, tutulan örnek sayısı, doğru komut, yanlış eylem adayı ve gecikme yayımlanabilir özetle kaydedilir. Hedef belirlenmeden "güvenilir" denmez; arama onayı korunur.
 - Evidence: Canlı Windows “Saat kaç?” geçti; üç yapay saat örneği tanınmadı. Bunlar farklı testler. | 2026-12-08 BLOCKED: 24 gerçek FLEURS kaydı ölçüldü: small %14,04, tiny %38,01 WER (VAD açık). Araç ve sonuç Docs/TurkishSTT.md. Açılma koşulu: izinli gerçek kısa komutlar ve benzer negatifler; mevcut veri arama kabulünü karşılamaz. Üretim modeli değişmedi.
 
+#### MAS-029 — Lakap ipucunu çevrimdışı ve eş koşullarda ölç
+- Status: DONE
+- Depends: -
+- Work: Kısa komut ölçümü ile canlı komut sınıflandırmasına aynı ayrıştırıcıyı kullandır. Aynı model, ses ve çözümleme ayarlarıyla ipucusuz/ipuculu A/B seçeneği ekle. Saat, arama, onay ve diğer cümleleri ayrı say; yanlış arama adayı ile yanlış onay adayını ayır.
+- Acceptance: Boşluk, noktalama, yanlış lakap ve geçersiz onay testi geçer. A/B seçeneği yalnız ölçümde çalışır; canlı ayarlar, onay ve gerçek ses kabul şartı aynen kalır. Cihaz derlemesi, arama ve dış sağlayıcı yok.
+- Evidence: Henüz test edilmedi. | 2026-12-09 DONE: 29 Python testi geçti. Aynı small modeliyle 6 FLEURS kaydında 4 A/B koşulu çalıştı; yanlış arama veya onay adayı yok. Hedef kısa komut 0: MAS-004/017 kabulü değişmedi, canlı ipucu açılmadı.
+
 #### MAS-005 — Vislign zaman çizelgesi sözleşmesini test et
 - Status: DONE
 - Depends: -

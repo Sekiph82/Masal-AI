@@ -15,7 +15,10 @@ import tarfile
 import time
 from dataclasses import dataclass
 
-from masal_server import CALL_ALIAS, CALL_CONFIRM, CLOCK_QUESTIONS, turkish_lower
+from masal_server import parse_local_command, turkish_lower
+
+INTENTS = ("clock", "call", "confirm", "none")
+NICKNAME_PROMPT = "Karıcım, karıcım."
 
 
 @dataclass(frozen=True)
@@ -41,14 +44,7 @@ def edits(expected: list[str], got: list[str]) -> int:
 
 
 def route(text: str) -> str:
-    key = " ".join(turkish_lower(text).strip(" .?!").split())
-    if key in CLOCK_QUESTIONS:
-        return "clock"
-    if key in CALL_CONFIRM:
-        return "confirm"
-    if CALL_ALIAS.fullmatch(turkish_lower(text).strip()):
-        return "call"
-    return "none"
+    return parse_local_command(text)[1]
 
 
 def read_fleurs(tsv: Path, archive: Path, count: int) -> list[Sample]:
@@ -76,7 +72,6 @@ def read_fleurs(tsv: Path, archive: Path, count: int) -> list[Sample]:
 
 
 def read_commands(manifest: Path) -> list[Sample]:
-    allowed = {"none", "clock", "call", "confirm"}
     root = manifest.parent.resolve()
     samples = []
     for line in manifest.read_text(encoding="utf-8").splitlines():
@@ -85,7 +80,7 @@ def read_commands(manifest: Path) -> list[Sample]:
         row = json.loads(line)
         if row["kind"] != "human" or not row["source"].strip() or not row["license"].strip():
             raise ValueError("Command audio must be real, labelled and authorized")
-        if row["intent"] not in allowed or route(row["text"]) != row["intent"]:
+        if row["intent"] not in INTENTS or route(row["text"]) != row["intent"]:
             raise ValueError("Expected label must match the accepted command grammar")
         path = (root / row["file"]).resolve()
         if root not in path.parents or path.suffix.lower() != ".wav" or path.stat().st_size > 3_000_000:
@@ -96,7 +91,7 @@ def read_commands(manifest: Path) -> list[Sample]:
     return samples
 
 
-def transcribe(model, sample: Sample, vad: bool) -> tuple[str, float]:
+def transcribe(model, sample: Sample, vad: bool, prompt: str | None = None) -> tuple[str, float]:
     import numpy as np
     from scipy.io.wavfile import read
     rate, raw = read(io.BytesIO(sample.audio))
@@ -116,16 +111,19 @@ def transcribe(model, sample: Sample, vad: bool) -> tuple[str, float]:
         divider = gcd(rate, 16000)
         audio = resample_poly(audio, 16000 // divider, rate // divider)
     begin = time.perf_counter()
-    out, _ = model.transcribe(audio, language="tr",
-                              vad_filter=vad, beam_size=3, condition_on_previous_text=False)
-    return " ".join(item.text.strip() for item in out), time.perf_counter() - begin
+    options = {"language": "tr", "vad_filter": vad, "beam_size": 3}
+    if prompt is not None:
+        options["initial_prompt"] = prompt
+    out, _ = model.transcribe(audio, **options)
+    return " ".join(item.text.strip() for item in out).strip()[:1600], time.perf_counter() - begin
 
 
-def measure(model, samples: list[Sample], vad: bool) -> dict:
+def measure(model, samples: list[Sample], vad: bool, prompt: str | None = None) -> dict:
     durations, heard, missing = [], 0, 0
-    word_total = word_errors = correct = mismatches = false_actions = 0
+    word_total = word_errors = correct = mismatches = 0
+    matrix = {expected: dict.fromkeys(INTENTS, 0) for expected in INTENTS}
     for sample in samples:
-        spoken, elapsed = transcribe(model, sample, vad)
+        spoken, elapsed = transcribe(model, sample, vad, prompt)
         durations.append(elapsed)
         expected = words(sample.reference)
         got = words(spoken)
@@ -136,12 +134,14 @@ def measure(model, samples: list[Sample], vad: bool) -> dict:
         observed = route(spoken)
         correct += observed == sample.intent
         mismatches += sample.intent != observed
-        false_actions += observed in {"call", "confirm"} and observed != sample.intent
+        matrix[sample.intent][observed] += 1
     n = len(samples)
     return {"samples": n, "heard": heard, "empty": missing, "words": word_total,
             "word_errors": word_errors, "wer": round(word_errors / word_total, 4) if word_total else None,
             "matching_intents": correct, "intent_mismatches": mismatches,
-            "false_call_candidates": false_actions,
+            "intent_matrix": matrix,
+            "false_call_candidates": sum(matrix[label]["call"] for label in INTENTS if label != "call"),
+            "false_confirmation_candidates": sum(matrix[label]["confirm"] for label in INTENTS if label != "confirm"),
             "median_seconds": round(statistics.median(durations), 3) if n else None}
 
 
@@ -152,6 +152,8 @@ def main() -> None:
     p.add_argument("--count", type=int, default=24, choices=range(1, 121), metavar="1..120")
     p.add_argument("--model", required=True, nargs=2, action="append", metavar=("LABEL", "LOCAL_DIR"))
     p.add_argument("--commands-jsonl", type=Path)
+    p.add_argument("--nickname-ab", action="store_true",
+                   help="Compare baseline and test-only nickname prompt on the same audio")
     p.add_argument("--threads", type=int, default=4, choices=range(1, 17), metavar="1..16")
     args = p.parse_args()
     samples = read_fleurs(args.fleurs_tsv, args.fleurs_archive, args.count)
@@ -167,9 +169,12 @@ def main() -> None:
             p.error("Only already-downloaded local models are allowed")
         model = WhisperModel(str(path.absolute()), device="cpu", compute_type="int8", cpu_threads=args.threads)
         transcribe(model, samples[0], True)  # Separate cold loading from latency measurement.
+        arms = (("baseline", None), ("nickname_prompt", NICKNAME_PROMPT)) if args.nickname_ab else (("baseline", None),)
         for vad in (True, False):
-            print(json.dumps({"model": label, "vad": vad, "fleurs": measure(model, samples, vad),
-                              "command": measure(model, cmd, vad) if cmd else None}), flush=True)
+            for arm, prompt in arms:
+                print(json.dumps({"model": label, "vad": vad, "arm": arm,
+                                  "fleurs": measure(model, samples, vad, prompt),
+                                  "command": measure(model, cmd, vad, prompt) if cmd else None}), flush=True)
         del model
 
 
