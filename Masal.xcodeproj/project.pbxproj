@@ -5,6 +5,19 @@
 	};
 	"objectVersion" = 56;
 	"objects" = {
+		"000000000000000000000041" = {
+			"isa" = "XCRemoteSwiftPackageReference";
+			"repositoryURL" = "https://github.com/argmaxinc/argmax-oss-swift";
+			"requirement" = {"kind" = "exactVersion"; "version" = "1.1.1";};
+		};
+		"000000000000000000000042" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000041";
+			"productName" = "WhisperKit";
+		};
+		"000000000000000000000043" = {"isa" = "PBXBuildFile"; "productRef" = "000000000000000000000042";};
+		"000000000000000000000044" = {"isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.swift"; "path" = "LocalTurkishVoice.swift"; "sourceTree" = "<group>";};
+		"000000000000000000000045" = {"isa" = "PBXBuildFile"; "fileRef" = "000000000000000000000044";};
 		"000000000000000000000001" = {
 			"isa" = "PBXProject";
 			"attributes" = {
@@ -17,6 +30,7 @@
 			"hasScannedForEncodings" = 0;
 			"knownRegions" = ("tr", "Base", "en",);
 			"mainGroup" = "000000000000000000000003";
+			"packageReferences" = ("000000000000000000000041",);
 			"productRefGroup" = "000000000000000000000008";
 			"projectDirPath" = "";
 			"projectRoot" = "";
@@ -194,13 +208,14 @@
 			"buildRules" = ();
 			"dependencies" = ("000000000000000000000020", );
 			"name" = "MasalInstaller";
+			"packageProductDependencies" = ("000000000000000000000042",);
 			"productName" = "Masal";
 			"productReference" = "00000000000000000000001A";
 			"productType" = "com.apple.product-type.application";
 		};
 		"000000000000000000000019" = {
 			"isa" = "PBXGroup";
-			"children" = ("000000000000000000000021", );
+			"children" = ("000000000000000000000021", "000000000000000000000044",);
 			"path" = "Companion";
 			"sourceTree" = "<group>";
 		};
@@ -264,13 +279,13 @@
 		"00000000000000000000001C" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
-			"files" = ("000000000000000000000024", "000000000000000000000038", "000000000000000000000039", "00000000000000000000003A", "00000000000000000000003B", "00000000000000000000003C", "00000000000000000000003D", );
+			"files" = ("000000000000000000000024", "000000000000000000000038", "000000000000000000000039", "00000000000000000000003A", "00000000000000000000003B", "00000000000000000000003C", "00000000000000000000003D", "000000000000000000000045", );
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
 		"00000000000000000000001D" = {
 			"isa" = "PBXFrameworksBuildPhase";
 			"buildActionMask" = 2147483647;
-			"files" = ();
+			"files" = ("000000000000000000000043",);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
 		"00000000000000000000001E" = {

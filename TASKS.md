@@ -230,3 +230,28 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Work: Sürüm, imza, hangi cihazların geçtiği, geri alma, özel eşleştirme ve kullanım adımlarını teslim et. Repo görünürlüğü, App Store veya otomatik yükleme gibi son onayları varsayma.
 - Acceptance: Kabul kanıtı ve bilinen sınırlamalar görünür; kullanıcı isterse repoyu kendisi private yapar. Yeni kapsam yoksa sıra boş kalır.
 - Evidence: -
+
+## M5 — iPhone'da kotasız ses ve avatar
+
+### Sprint 5.1 — Kaynak ve cihaz kapıları
+
+#### MAS-032 — iPhone yerel STT ve metin tabanlı Claude akışının ilk bağlantısı
+- Status: DONE
+- Depends: -
+- Work: iPhone önizlemesinde Türkçe WhisperKit ve Apple TTS; Worker'a yalnız metin ve sahte sağlayıcıyla SSE doğrulaması.
+- Acceptance: Yetkisiz, sesli ve büyük gövdeler upstream'e gitmez; akış ilk veriyi sonunu beklemeden iletir. Eski cihaz akışı varsayılan kalır.
+- Evidence: 3 Worker testi, 29 mevcut arka uç testi geçti; Swift/gerçek cihaz henüz çalıştırılmadı. Uçtan uca kabul MAS-034.
+
+#### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
+- Status: BLOCKED
+- Depends: -
+- Work: Onaylı kısa klipleri önce nötrde, sonra diğer ruh hallerinde yerel avatar verisine çevir. MiniMates, ücretsiz bulut GPU veya yeni açık medya yok.
+- Acceptance: Aynı Türkçe sesle B/P/M kapanışı, açık A, gözlük, tel ve mimik kontrolü. Üretilen kişisel medya depoya eklenmez.
+- Evidence: 4 konuşma adayının hash, çözünürlük, FPS ve ses kontrolü geçti; 12 varlık bütünü aynı. Gerçek dönüşüm için doğrulanmış DH_live checkpoint'leri yok.
+
+#### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
+- Status: OPEN
+- Depends: MAS-032, MAS-033
+- Work: Sert harcama ve hız sınırı, parçalı TTS, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
+- Acceptance: Gerçek saatten yeni soru, uygun yeni ses ve video, doğru mimik, kesintide tekrar etmeme. Apple derleme/imza ve sağlayıcıyı canlı açma izinleri korunur.
+- Evidence: -

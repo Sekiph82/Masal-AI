@@ -15,6 +15,9 @@ import WatchKit
     @Published private(set) var expression = "neutral"
     private let audio = MasalVoiceAudio()
     private let generation = MasalReplyGeneration()
+    #if os(iOS)
+    private let cloudPreview = MasalCloudVoicePreview.enabled ? MasalCloudVoicePreview() : nil
+    #endif
     private var microphone = MasalSpeechGate()
     private var transport: MasalVoiceTransport?
     private var configuration: MasalPrivateConfiguration?
@@ -50,6 +53,20 @@ import WatchKit
             let allowed = await AVAudioApplication.requestRecordPermission()
             guard !Task.isCancelled, let self, self.captureID == capture, self.active else { return }
             if allowed {
+                #if os(iOS)
+                if let preview = self.cloudPreview {
+                    do { try await preview.prepare() }
+                    catch {
+                        guard !Task.isCancelled, self.captureID == capture else { return }
+                        self.fail("iPhone Türkçe konuşma modeli hazırlanamadı.", stop: true)
+                        return
+                    }
+                    guard !Task.isCancelled, self.captureID == capture else { return }
+                    // Experimental text endpoint has no remote opening/TTS route.
+                    self.begin(capture, greet: false)
+                    return
+                }
+                #endif
                 self.begin(capture, greet: greet)
             } else {
                 self.fail("Mikrofon izni kapalı.", stop: true)
@@ -100,7 +117,16 @@ import WatchKit
             do {
                 let reply: MasalVoiceReply
                 if let wav {
+                    #if os(iOS)
+                    if let preview = self?.cloudPreview {
+                        reply = try await preview.reply(to: wav, endpoint: transport.endpoint,
+                                                        credential: transport.credential)
+                    } else {
+                        reply = try await transport.turn(wav: wav, generation: ticket)
+                    }
+                    #else
                     reply = try await transport.turn(wav: wav, generation: ticket)
+                    #endif
                 } else {
                     reply = try await transport.opening()
                 }
