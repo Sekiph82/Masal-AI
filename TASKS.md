@@ -59,6 +59,20 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Acceptance: Hazır klip iki dinamik yanıtın yerine geçmez. Aynı sesin süre/viseme eşleşmesi, model olmadan yerel komut ve erişilemeyen sağlayıcıda nötr davranış belgelenir.
 - Evidence: 2026-12-08 DONE: Windows eSpeak+Vislign: nötr 3,569 sn/26 işaret; neşeli 2,565 sn/19 işaret; yapay sağlayıcı hatasından sonra kotasız saat 1,42 sn/9 işaret. Sesler yeni ve farklı; GPT/Claude ve görsel donanım testi yok.
 
+#### MAS-030 — LivePortrait ve MuseTalk görsel denemesini bağla
+- Status: DONE
+- Depends: -
+- Work: Ayrı deneme dalında sabit kaynak revizyonlarından nötr portreyi hareketlendir, Türkçe WAV ile aynı video üzerinde dudak eşle; mevcut uygulama ve animasyonları değiştirme.
+- Acceptance: Test, hareket çıktısını dudak motoruna iletir, tek MP4 üretir, asıl sesi korur ve var olan dosyayı ezmez.
+- Evidence: İki adaptör testi gerçek FFmpeg ve taklit model çağrılarıyla geçti; 29 arka uç testi geçti. Model görüntüsü MAS-031'de doğrulanacak.
+
+#### MAS-031 — Görsel modeli gerçek çıktı ile karşılaştır
+- Status: BLOCKED
+- Depends: MAS-030
+- Work: Yerel ve izinli bir portreyle önce aynı Türkçe WAV'ın Vislign ve LivePortrait → MuseTalk çıktılarını karşılaştır. Görsel netlik, doğal baş/göz hareketi, diş teli ve dudak geometrisini kare kare incele.
+- Acceptance: B/P/M kapanışlarında diş görünmez, açık ünlülerde ağız doğal açılır, gözlük deforme olmaz; çıktı tek görüntü ve sesiyle uyumlu. Yalnız görünüm ve cihaz gecikmesi doğrulanırsa uygulamaya alma değerlendirilebilir.
+- Evidence: Deneme ortamında NVIDIA GPU ve kurulu model ortamları yok. Hiçbir kişisel görsel veya ses yeni bir servise gönderilmedi.
+
 ## M2 — Sağlayıcılar ve Windows servisi
 
 ### Sprint 2.1 — GPT canlı soru-cevap
