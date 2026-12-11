@@ -61,22 +61,6 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 
 ## M2 — Sağlayıcılar ve Windows servisi
 
-### Sprint 2.1 — GPT canlı soru-cevap
-
-#### MAS-007 — Başarılı OAuth ile canlı modeli ayır
-- Status: BLOCKED
-- Depends: -
-- Work: Var olan ChatGPT iznini şifreli yerel depodan kullan; parola veya token gösterme. Kullanıcının belirttiği kota yenilenince güncel yetkiyi ve kalan kotayı tespit et. Sadece onaylanmış abonelik yolu; ücret/kredi, tekrar giriş veya sağlayıcı değişikliği yok.
-- Acceptance: Yenilenme ve kullanım izni doğrulanır, sağlayıcının model listesiyle gerçek model yanıtı karıştırılmaz. Engelden çıkış: kota yenilenmesinin veya canlı test izninin doğrulanması.
-- Evidence: OAuth izni başarılı; gerçek akış doğrulanmadı, kota dolu olarak bildirildi.
-
-#### MAS-008 — İki farklı gerçek GPT sorusuyla sesli dönüşü doğrula
-- Status: OPEN
-- Depends: MAS-007, MAS-005
-- Work: Önceden kaydedilmemiş, kişisel veri içermeyen iki Türkçe soru ile mevcut sağlayıcıyı kullan. Windows rotasında gerçek cevap → yerel ses → Vislign → istemciye dönüşü ölç. Kota veya hata olursa ısrarla retry etme.
-- Acceptance: İki ilgili ve birbirinden farklı cevap, ikisi için ayrı ses/viseme; test sonucu ve gecikme özeti. Hazır klip veya sahte sağlayıcı kabul edilmez.
-- Evidence: -
-
 ### Sprint 2.2 — Claude Channels ve Issue teslimi
 
 #### MAS-009 — Yerel Channels gidiş dönüşünü belgeye bağla
@@ -196,7 +180,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 
 #### MAS-022 — İlk imzalı test paketi için sahip onayı
 - Status: OWNER APPROVAL
-- Depends: MAS-002, MAS-004, MAS-006, MAS-008, MAS-011, MAS-014, MAS-015, MAS-017, MAS-018, MAS-019, MAS-020, MAS-021, MAS-027, MAS-028
+- Depends: MAS-002, MAS-004, MAS-006, MAS-011, MAS-014, MAS-015, MAS-017, MAS-018, MAS-019, MAS-020, MAS-021, MAS-027, MAS-028
 - Work: Code-complete kapsamını, açık cihaz risklerini ve imzalama/kurulum hedeflerini kullanıcıya sun. Onaysız GitHub Actions çalıştırma, yayınlama, IPA/APK oluşturma veya cihazdaki uygulamayı değiştirme.
 - Acceptance: Bağımlılıklar doğrulanmış ya da kapsam dışı bırakılması açıkça onaylanmış; iPhone/Watch ve Android için test paketi üretimine kullanıcı açık onay vermiş.
 - Evidence: Derleme bekletiliyor.
@@ -220,7 +204,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 #### MAS-025 — Series 7, Wi‑Fi Arama ve kesinti kabulü
 - Status: OPEN
 - Depends: MAS-023, MAS-014
-- Work: Series 7'de metinsiz yüz, gerçek mikrofon/hoparlör, GPT ve Claude yol seçimi, özel erişim kopması ve yeniden bağlantı, yakın iPhone ve yalnız Wi‑Fi Arama senaryolarını test et. Kişiyi ve eylemi sesle/doğru ekranda doğrula.
+- Work: Series 7'de metinsiz yüz, gerçek mikrofon/hoparlör, Claude API yanıt akışı, özel erişim kopması ve yeniden bağlantı, yakın iPhone ve yalnız Wi‑Fi Arama senaryolarını test et. Kişiyi ve eylemi sesle/doğru ekranda doğrula.
 - Acceptance: Gerçek kişiye arama yalnız açık ayrı kullanıcı onayıyla. Yanlış kişiyi aramaz; eski cevap oynatılmaz; Watch ve telefon yolları ayrı kanıtlanır.
 - Evidence: -
 
