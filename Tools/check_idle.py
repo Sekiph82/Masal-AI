@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -38,8 +39,18 @@ def verify_media() -> None:
     print("12 assets: exact hashes, 90 frames at 30 FPS, 3 seconds and no sound")
 
 
+def java_command() -> str:
+    """Prefer JAVA_HOME: single-file source launch needs Java 11+, PATH may hold an older JRE."""
+    home = os.environ.get("JAVA_HOME")
+    if home:
+        candidate = Path(home) / "bin" / ("java.exe" if os.name == "nt" else "java")
+        if candidate.is_file():
+            return str(candidate)
+    return "java"
+
+
 def verify_android(tmp: Path) -> None:
-    source = (ANDROID / "IdleGestures.java").read_text()
+    source = (ANDROID / "IdleGestures.java").read_text(encoding="utf-8")
     body = source[source.index("final class IdleGestures"):]
     harness = tmp / "IdleContract.java"
     harness.write_text("""package app.masal.android;
@@ -63,19 +74,19 @@ final class IdleContract {
     }
   }
 }
-""" + body)
-    subprocess.run(["java", str(harness)], check=True)
-    face = (ANDROID / "FaceDisplay.java").read_text()
+""" + body, encoding="utf-8")
+    subprocess.run([java_command(), "-Dfile.encoding=UTF-8", str(harness)], check=True)
+    face = (ANDROID / "FaceDisplay.java").read_text(encoding="utf-8")
     assert "postDelayed(playIdleGesture, 12000)" in face and "postDelayed(returnToListening, 3000)" in face
     assert re.search(r"void startSpeech[^\n]+\n\s*cancelIdle\(", face)
     assert "else { cancelIdle(); stopMotion(); }" in face and "enabled" in face
-    gradle = (ROOT / "Android/app/build.gradle").read_text()
+    gradle = (ROOT / "Android/app/build.gradle").read_text(encoding="utf-8")
     assert all(x in gradle and y + ".mp4" in gradle for y, x in PREVIEWS.items())
     print("Android: 6,400 seeded production bags; timing, speech cancellation and asset staging checked")
 
 
 def verify_apple(tmp: Path) -> None:
-    source = (ROOT / "Shared/MasalFace.swift").read_text()
+    source = (ROOT / "Shared/MasalFace.swift").read_text(encoding="utf-8")
     begin = source.index("    private static func makeIdleOrder<R:")
     end = source.index("    private func speechMotion", begin)
     policy = source[begin:end].replace("private static func", "static func", 1)
@@ -108,7 +119,7 @@ for seed in 0..<64 {
     }
     for pair in zip(order, order.dropFirst()) { precondition(pair.0 != pair.1) }
 }
-""")
+""", encoding="utf-8")
     subprocess.run(["swift", str(harness)], check=True)
     print("Apple: 64 seeded production runs passed")
 

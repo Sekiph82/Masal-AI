@@ -35,7 +35,7 @@ import demo_mini
 if Path("closures.json").is_file():
     sys.path.append(sys.argv[2])
     from dh_closure_gate import apply_closures
-    spans = json.loads(Path("closures.json").read_text())
+    spans = json.loads(Path("closures.json").read_text(encoding="utf-8"))
     original = demo_mini.Audio2bs
     demo_mini.Audio2bs = lambda path, model: apply_closures(original(path, model), spans)
 cv2.destroyAllWindows = lambda: None

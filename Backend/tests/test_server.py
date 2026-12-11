@@ -151,7 +151,7 @@ class Flow(unittest.TestCase):
             self.text="PackLab: halka eşleşmesini test et."
             action=self.app.turn(self.id,b64(voice()))['action']
             self.assertEqual(action['type'],'local_project_draft')
-            self.assertIn(self.text,(Path(d)/action['filename']).read_text())
+            self.assertIn(self.text,(Path(d)/action['filename']).read_text(encoding="utf-8"))
             self.assertEqual(self.calls,[])
 
     def test_github_issue_previews_before_write_and_channel_retries_without_duplicates(self):
