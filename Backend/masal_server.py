@@ -616,7 +616,10 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
         def note(self, status, detail=""):
             # Content-free access line: path, status, duration and error type only.
             took = time.monotonic() - getattr(self, "started", time.monotonic())
-            print(f"{datetime.now():%H:%M:%S} {self.path[:20]} {status} {took:.1f}s {detail}".rstrip(), flush=True)
+            peer = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()[:40]
+            agent = self.headers.get("User-Agent", "")
+            kind = "android" if "Dalvik" in agent or "Android" in agent else "apple" if "CFNetwork" in agent or "Darwin" in agent else "?"
+            print(f"{datetime.now():%H:%M:%S} {peer} {kind} {self.path[:20]} {status} {took:.1f}s {detail}".rstrip(), flush=True)
 
         def send_json(self, status, obj):
             self.note(status, getattr(self, "detail", ""))
