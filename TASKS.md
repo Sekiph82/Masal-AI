@@ -271,11 +271,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-11: Ağız içi koyu piksel oranıyla ±120 ms tarandı. Bu tek WAV'da dört profilde 120 ms daha eski görüntüyü seçmek B/P/M ile açık A'yı mevcut sıralamadan daha iyi ayrıştırdı. Bu kaba ölçü, kesin ofset veya görsel kabul değildir; ikinci farklı cümle ve kare incelemesi gerekli. İkinci cümlede nötr profil: üç kare (120 ms) gecikme 240/400 ms B kapanışlarını ve 320/560 ms A açılışlarını örnek karelerde iyileştirdi. 94 kare/25 FPS; AAC içeriği değişmedi, toplam A/V süre farkı 32 ms. Üretim ayarı değişmedi; diğer profiller ve P/M kabulü açık. İki cümle dört mimikte tekrar karşılaştırıldı: erken B ve açık A örnekleri genel olarak iyileşti, fakat 1040 ms P ve 1480 ms M hâlâ bazı profillerde aralık; 1480 ms M'de dört profil de koyu ağız alanı ölçüsünde kötüleşti. Sabit ofset üretim için doğrulanmadı; sıradaki iş zaman işaretli, yalnız ağız bölgesine uygulanan geçici kapanış denemesi. | 2026-12-11: Piksel tabanlı kapanış maskesi bazı P/M karelerinde çift dudak çizgisi bıraktı, elendi. DH hareket katsayılarında üç kare gecikme ve B/P/M anında kapalı ağız değerine yumuşak geçiş, iki cümle × dört profilde denendi; ses özetleri değişmedi. Çift çizgi yok, fakat endişeli/ciddi açık kalan bazı M ve P örnekleri var. Sabit ortak ağız değeri yerine profil bazında doğrulanmış kapalı ağız değeri denenecek; üretim değişmedi. | 2026-12-11 DONE: Yalnız çevrimdışı --closure-events: B/P/M aralığında DH hareket katsayıları yumuşakça sıfıra çekiliyor; yüz yaması yok. İki Türkçe cümle × dört profil: örnek kapanışlarda tahmini dudak aralığı ≤0,465 px, açık A ≥5,337 px; sekiz ses özeti eş, A/V farkı 32–38 ms. İlk cümledeki P/M iyileşti; ikinci cümlede eski yöntemden küçük sayısal gerilemeler subpiksel kaldı. Üretim varsayımı değişmedi. Tel ve gerçek cihaz ayrı.
 
 #### MAS-053 — Tel görünürlüğünü koruyan konuşma örneğini araştır
-- Status: OPEN
+- Status: BLOCKED
 - Depends: MAS-051
 - Work: Onaylı nötr ve speech_ready klipleri konuşma temeli olarak koru. Telin göründüğü smile_wink klibini yalnız diş ayrıntısını karşılaştırmak için kullan; konuşma tabanı olarak kullanma. Açık A karesinde dişin gerçekten göründüğü bölgeyi ve kapalı B/P/M karelerini ayrı incele. Yalnız gerçek diş görünüyorsa referansa sadık, çift katman üretmeyen çevrimdışı düzeltmeyi dene.
 - Acceptance: Tel görünürlüğü ile gözlük ve alt dudak biçimi, açılan ve kapanan ağızda önce/sonra karelerle kontrol edilir. Kaynakta olmayan diş, tel veya yüz ayrıntısı icat edilmez. Örnek yeterli değilse izlenebilir bir engelle kapat ve üretim ayarını değiştirme.
-- Evidence: 2026-12-11: 20 kaynak karelik incelemede nötr/listening, soft_smile, speech_ready ve joy referanslarında tel görünmüyor. Mevcut smile_wink referansında tel seçiliyor; bu yalnız karşılaştırma referansı. Yeni medya GitHub'a eklenmedi.
+- Evidence: 2026-12-11: 20 kaynak karelik incelemede nötr/listening, soft_smile, speech_ready ve joy referanslarında tel görünmüyor. Mevcut smile_wink referansında tel seçiliyor; bu yalnız karşılaştırma referansı. Yeni medya GitHub'a eklenmedi. | 2026-12-11 BLOCKED: 320/560 ms açık A karelerinde üst diş yüzeyi ayırt edilemiyor; 2400 ms örneğinde ince parlak hat var ancak tel seçilmiyor. Mevcut diş teli referansı yalnız geniş gülümseme, konuşma tabanı olarak kullanılmayacak. Açılma koşulu: mevcut onaylı arşivde normal konuşma açıklığında teli seçilen kaynak veya gerçek üst diş yüzeyini koruyan alternatif çevrimdışı render. Tel çizilmedi, kişisel medya paylaşılmadı.
 
 #### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
 - Status: BLOCKED
@@ -291,9 +291,16 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Kaynakta çağrı yalnız ilk açılışta, mikrofon aktifken ve yerel sesle yapılır. İptal, normal kapanış ve hata geçişleri test edilir; fiziksel iPhone kabulü ve Watch ayrı kalır. IPA/APK ve canlı sağlayıcı çağrısı yok.
 - Evidence: 2026-12-11 DONE: iPhone deney modunda mikrofon başlatıldıktan sonra onaylı Türkçe açılış yerel Apple TTS ve mevcut MOSS yedeğine bağlı; açılış endpointi kullanılmaz. Swift 6.2.4: normal akış, sentez sırasında tur değişimi, oynatma sırasında yeni tur, hata ve görev iptali için 5 kontrol geçti. iOS/watchOS kaynak ayrıştırma ile akış regresyonu geçti; Apple SDK ve gerçek cihaz kabulü yok.
 
+#### MAS-054 — Claude önizlemesi için harcama ve hız sınırını çevrimdışı hazırla
+- Status: OPEN
+- Depends: MAS-032
+- Work: Mevcut MAS-034 güvenlik işini bağımsız ayır. /v2/reply için doğrulanmış isteklerden önce güvenli bütçe rezervasyonu ve hız sınırlama sözleşmesi tasarla; eşzamanlı istek, takvim dönümü, yetersiz bütçe, rezervasyon servisi hatası ve iptali sahte uçlarla test et. Canlı sağlayıcı, dağıtım veya ücret yok.
+- Acceptance: Bütçe/hız kapısı güvenli biçimde kapalı kalır; reddedilen veya ölçülemeyen istek sağlayıcıya ulaşmaz. Sınırlar değiştirilmeden önce mevcut fiyat ve ücretsiz çalışma koşulları resmî kaynakla doğrulanır; sahte rezervasyon tek başına canlı sert sınır diye raporlanmaz.
+- Evidence: -
+
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
-- Depends: MAS-032, MAS-033, MAS-047
+- Depends: MAS-032, MAS-033, MAS-047, MAS-054
 - Work: Sert harcama ve hız sınırı, parçalı TTS ses kuyruğunu gerçek iPhone’da ölçme, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
 - Acceptance: Gerçek saatten yeni soru, uygun yeni ses ve video, doğru mimik, kesintide tekrar etmeme. Apple derleme/imza ve sağlayıcıyı canlı açma izinleri korunur.
 - Evidence: -
