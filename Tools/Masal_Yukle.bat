@@ -42,7 +42,7 @@ netstat -an | findstr /c:"%HOSTIP%:27015" | findstr /i "LISTEN" >nul && goto :ko
 schtasks /run /tn "%TASK%" >nul 2>&1 || (call :log "HATA: kopru gorevi baslatilamadi." & goto :fail)
 set /a N=0
 :bekle
-timeout /t 1 /nobreak >nul
+ping -n 2 127.0.0.1 >nul
 netstat -an | findstr /c:"%HOSTIP%:27015" | findstr /i "LISTEN" >nul && goto :kopru_hazir
 set /a N+=1
 if %N% geq 20 (call :log "HATA: kopru %HOSTIP%:27015 dinlemiyor." & goto :fail)
@@ -69,7 +69,8 @@ echo  Masal (%APPID%) bu iPhone'a yuklenecek; varsa ayni uygulamanin uzerine yaz
 echo  Baska uygulamaya (Loop dahil) dokunulmaz.
 echo.
 set "ONAY="
-set /p "ONAY=Devam icin buyuk harflerle EVET yaz: "
+:: MASAL_ONAY=EVET: sahip onayi sohbetten verildiyse (Claude calistirirken) istem atlanir.
+if "%MASAL_ONAY%"=="EVET" (set "ONAY=EVET" & echo Onay: MASAL_ONAY=EVET) else set /p "ONAY=Devam icin buyuk harflerle EVET yaz: "
 if not "%ONAY%"=="EVET" (call :log "Iptal edildi (onay yok)." & goto :fail)
 call :wslpath "%IPA%" LIPA || goto :fail
 wsl -d Ubuntu -- env %MUX% ideviceinstaller -u %UDID% install "%LIPA%" >>"%LOG%" 2>&1 <nul
