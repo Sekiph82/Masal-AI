@@ -261,7 +261,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Depends: MAS-050
 - Work: Aynı eSpeak NG WAV ve fonem zamanlarıyla upstream Audio2bs pencere/başlangıç kırpmasının video saatine etkisini ölç. Sabit ofsetin bütün örneklerde işe yarayıp yaramadığını birden çok Türkçe cümlede karşılaştır. Gerekirse onaylı kapalı ağız referansını yalnız B/P/M ve sessizlikte, yumuşak geçişle kullanmayı deneysel olarak sınat; yüz ve gözlük katmanını değiştirme.
 - Acceptance: Dört ifade için B/P/M kapanışları ve açık A önce/sonra karelerle doğrulanır. Ses kesilip uzatılmaz ve <40 ms toplam akış farkı korunur; diğer seslerin doğallığı bozuluyorsa düzeltme üretimde açılmaz. Tel koruması MAS-033 için ayrı kabul ölçütüdür. Duix, ücretli servis, IPA/APK veya medya paylaşımı yok.
-- Evidence: 2026-12-11: Ağız içi koyu piksel oranıyla ±120 ms tarandı. Bu tek WAV'da dört profilde 120 ms daha eski görüntüyü seçmek B/P/M ile açık A'yı mevcut sıralamadan daha iyi ayrıştırdı. Bu kaba ölçü, kesin ofset veya görsel kabul değildir; ikinci farklı cümle ve kare incelemesi gerekli.
+- Evidence: 2026-12-11: Ağız içi koyu piksel oranıyla ±120 ms tarandı. Bu tek WAV'da dört profilde 120 ms daha eski görüntüyü seçmek B/P/M ile açık A'yı mevcut sıralamadan daha iyi ayrıştırdı. Bu kaba ölçü, kesin ofset veya görsel kabul değildir; ikinci farklı cümle ve kare incelemesi gerekli. İkinci cümlede nötr profil: üç kare (120 ms) gecikme 240/400 ms B kapanışlarını ve 320/560 ms A açılışlarını örnek karelerde iyileştirdi. 94 kare/25 FPS; AAC içeriği değişmedi, toplam A/V süre farkı 32 ms. Üretim ayarı değişmedi; diğer profiller ve P/M kabulü açık.
 
 #### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
 - Status: BLOCKED
