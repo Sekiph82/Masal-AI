@@ -1,4 +1,4 @@
-# Ortak ses ve kare zaman çizelgesi (MAS-040)
+# Ortak ses ve kare zaman çizelgesi (MAS-051)
 
 `Shared/MasalAvatarTimeline.swift` yalnızca Foundation kullanır ve iki Apple hedefine kaydedilmiştir. Henüz mevcut oynatıcıyı değiştirmez, Duix veya DH_live çekmez, görüntü üretmez ve ağa bağlanmaz. Android adaptörü ileride aynı sözleşmeye göre yazılır.
 

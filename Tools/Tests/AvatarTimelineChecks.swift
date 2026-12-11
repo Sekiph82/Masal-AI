@@ -23,7 +23,7 @@ private func frame(_ revision: UInt64, _ pts: Int) -> Timeline.Frame {
         try storageLimits()
         try invalidMedia()
         try reorderScenarios()
-        print("MAS-040: six synthetic A/V suites passed")
+        print("MAS-051: six synthetic A/V suites passed")
     }
 
     static func orderAndClock() throws {

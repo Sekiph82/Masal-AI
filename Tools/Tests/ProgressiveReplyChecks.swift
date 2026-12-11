@@ -55,6 +55,6 @@ private func delta(_ text: String) throws -> String {
             try check(queue.reserve(a) == nil && !queue.complete(y), "an old callback cannot touch the new reply")
             try check(queue.complete(z) && queue.isEmpty && count > 0, "normal drain")
         }
-        print("MAS-047: first sentence, interrupted stream, truncated tail and bounded playback ledger passed")
+        print("MAS-046: first sentence, interrupted stream, truncated tail and bounded playback ledger passed")
     }
 }

@@ -1,6 +1,6 @@
 # MASAL — cihaz kabul planı
 
-Bu plan donanım testi yapıldığı anlamına gelmez. Önce kapsam ve paket üretimi onaylanır (MAS-022), sonra imzalı test paketi (MAS-023), ardından gerçek cihazlar (MAS-024/025). Eski prototip paketi güncel kanıt değildir. Huawei dahil değil.
+Bu plan donanım testi yapıldığı anlamına gelmez. Önce kapsam ve paket üretimi onaylanır (MAS-023), sonra imzalı test paketi (MAS-024), ardından gerçek cihazlar (MAS-025/MAS-026). Eski prototip paketi güncel kanıt değildir. Huawei dahil değil.
 
 ## Hazırlık
 
@@ -32,6 +32,6 @@ Her test için tarih, commit, cihaz ve OS sürümü, paket kimliği, ağ senaryo
 
 ## Claude ve yayın sınırları
 
-- Canlı görev denemesi ancak MAS-011 kapsamında repo, görev metni ve görünürlük onaylanırsa. Önce yalnız bir kontrollü Issue; gerçek ref/derleme/yayın yok.
+- Canlı görev denemesi ancak MAS-010 kapsamında repo, görev metni ve görünürlük onaylanırsa. Önce yalnız bir kontrollü Issue; gerçek ref/derleme/yayın yok.
 - Paket içi kaynaklar: Apple için 12 ifade × 90 kare ve 24 ağız görseli; Android'de 12 sessiz ifade videosu. Kullanıcı isterse son aşamada repo görünürlüğünü ayrı değiştirir.
 - “Test edilmeyen cihaz” eşdeğer geçiş veya tamamlanmış olarak işaretlenmez.

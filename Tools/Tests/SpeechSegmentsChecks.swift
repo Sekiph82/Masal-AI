@@ -59,6 +59,6 @@ private func expect(_ actual: [String], _ wanted: [String], _ why: String) throw
             throw Failure(description: "oversized answer must throw")
         } catch MasalSpeechSegments.Failure.answerTooLong {}
         try expect(bounded.finish(revision: 12), [], "oversized answer has no final tail")
-        print("MAS-046: Turkish stream, UTF-8 bound, split boundaries and cancel passed")
+        print("MAS-045: Turkish stream, UTF-8 bound, split boundaries and cancel passed")
     }
 }

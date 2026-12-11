@@ -6,4 +6,4 @@
 - Android: `app.masal.android`; SDK 35 (minimum 26), Java 17 ve Gradle yapılandırması mevcut. Mevcut elle workflow debug APK üretir; imzalı dağıtım ihtiyacı için sahibin seçtiği Android imza yolu ayrıca belirlenmeli.
 - İmzalı test için kontrol listesi: Apple takımı, hedef iPhone/Watch uygunluğu ve eşleşmesi, imzalama yöntemi, Android hedefi, hangi paketin nereye kurulacağı. Bu incelemede kimlik bilgileri, anahtarlar, cihaz seri/UDID değerleri okunmadı veya kaydedilmedi.
 - Apple staging: 1.080 ifade karesi ve 24 ağız dosyası iki hedefe girmeli. Android'de 12 sessiz MP4 ve iki onaylı tek göz varyantı pakette bulunmalı. Kontroller manual workflow'a ekli, çalıştırılmadı.
-- Kesin build kapısı: MAS-022 açık sahip onayı ve bağımlılıkları. Eski prototip paketi, yeni build veya bu kabulün kanıtı değildir.
+- Kesin build kapısı: MAS-023 açık sahip onayı ve bağımlılıkları. Eski prototip paketi, yeni build veya bu kabulün kanıtı değildir.
