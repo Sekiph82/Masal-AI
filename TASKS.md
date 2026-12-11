@@ -80,11 +80,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: Birim düzeyinde önizleme, iptal ve tekrar testleri mevcut. | 2026-12-08 DONE: Gerçek localhost HTTP + sahte GitHub/Claude testleri geçti. Yanlış oturum, görünürlük değişimi ve iptal yazmadı; tekrar aynı Issue kimliğini doğru projeye verdi. Harici servis çağrılmadı.
 
 #### MAS-010 — Bir canlı abonelik görevini doğrula
-- Status: OWNER APPROVAL
+- Status: OPEN
 - Depends: MAS-009
 - Work: Kota yenilendiğinde izin verilen test reposunda zararsız görev metni ve görünürlüğü kullanıcıya göster. Onaydan sonra tek test Issue'su aç ve linkin beklenen Claude oturumuna ulaştığını doğrula. Canlı edit, commit, merge veya build yetkisi verme.
 - Acceptance: Açılma koşulu: test repo/görev/onay ve kullanılabilir Claude kotası. Tek Issue, bir kanal alımı, doğru repo ve işlem sınırı; sahte uç kanıt sayılmaz.
-- Evidence: Beklenen sahip kararı: canlı Issue metni, test deposu ve kullanılabilir Claude kotası.
+- Evidence: Beklenen sahip kararı: canlı Issue metni, test deposu ve kullanılabilir Claude kotası. | 2026-12-11 OPEN: Sahip onayı (sohbet): test deposu Sekiph82/FormuLab, tek Issue metni 'projenin şu anki durumunu özetle'. Yalnız tek Issue + kanal alımı; edit, commit, merge, build yetkisi yok. Claude kotası kullanılabilir olduğunda çalıştırılır.
 
 ## M3 — Özel bağlantı ve cihaz işlevleri
 
@@ -105,11 +105,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-08 DONE: Docs/PrivateConnectivity.md: önce güvenilen ev LAN HTTPS, sonra telefonlar için özel Tailscale Serve önerisi; saat için dört bağlantı senaryosu ve iPhone aktarması ayrı. Ağ ayarı değiştirilmedi.
 
 #### MAS-013 — Özel erişimi etkinleştir ve iptali test et
-- Status: OWNER APPROVAL
+- Status: OPEN
 - Depends: MAS-012
 - Work: Seçilen yöntem, etkilenen hesaplar ve portlar gösterildikten sonra yalnız onaylanan cihazlarla eşle. Doğru anahtar/yanlış anahtar, erişim iptali, dış ağ, kopma ve yeniden bağlanmayı doğrula. Kayıtlar token/telefon numarası içermesin.
 - Acceptance: Açılma koşulu: kullanıcının dar kapsamlı ağ/eşleştirme onayı. Servis internete doğrudan açık değil ve iptal edilince erişim kesilir.
-- Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni.
+- Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni. | 2026-12-11 OPEN: Sahip onayı (sohbet): ev LAN HTTPS + dış ağ için özel Tailscale Serve (Funnel ve genel port yok). Yalnız sahibin onayladığı cihazlar eşlenir; hesap/port bilgisi uygulamadan önce gösterilir.
 
 #### MAS-014 — Zayıf bağlantı ve geç yanıtları sınat
 - Status: DONE
@@ -149,18 +149,18 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-08 DONE: Okuma-only Nightscout tasarımı; kaynak, birim, zaman, bağlantı ve veri yok/eskilik sözleşmesi iki sentetik testle sınandı. Gerçek kayıt, hesap veya doz işlevi yok.
 
 #### MAS-019 — İzinli takvim okumasını telefona bağla
-- Status: OWNER APPROVAL
+- Status: OPEN
 - Depends: MAS-017
 - Work: Onaydan sonra iPhone'da EventKit, Android'de yalnız READ_CALENDAR ile bugünkü etkinlikleri cihazdan oku. Dar kapsamlı tarih filtresi ve yapay zekâya gitmeden yerel Türkçe ses. Üçüncü taraf verisini loglama, oluşturma/değiştirme yapma.
 - Acceptance: Açılma koşulu: iOS'un geniş okuma izni ve Android'in okuma izni için açık kullanıcı kararı. Gerçek cihazda izin reddi, seçilen takvim ve yapay zekâya aktarılmama doğrulanır.
-- Evidence: Tasarım MAS-017; canlı erişim onayı henüz yok.
+- Evidence: Tasarım MAS-017; canlı erişim onayı henüz yok. | 2026-12-11 OPEN: Sahip onayı (sohbet): iPhone EventKit tam okuma ve Android READ_CALENDAR. Yalnız bugünün etkinlikleri, cihazda okunur, yapay zekâya gitmez, oluşturma/değiştirme yok.
 
 #### MAS-020 — Loop okuma kaynağını kullanıcı onayıyla bağla
-- Status: OWNER APPROVAL
+- Status: OPEN
 - Depends: MAS-018
 - Work: Kullanıcı onaylı ve gerçekten veri alan kaynak doğrulandıktan sonra yalnız en yeni glikoz kaydını cihazdan oku. Kaynak, birim, güncellik kontrolü ve veri yok durumu; tedavi/doz/yazma yok.
 - Acceptance: Açılma koşulu: kaynak ve salt okunur erişim için açık onay. Yetki iptalinde okuma durur; eski kayıt yeni diye gösterilmez; veri AI sistemlerine gitmez.
-- Evidence: Tasarım MAS-018; gerçek kaynak ve yetki belirlenmedi.
+- Evidence: Tasarım MAS-018; gerçek kaynak ve yetki belirlenmedi. | 2026-12-11 OPEN: Sahip onayı (sohbet): yalnız iPhone/Watch HealthKit Kan Glikozu okuma izni; yazma izni yok. Kaynağı Loop (com.C8NYQF627W.loopkit.Loop) olan en yeni örnek, mg/dL, 15 dk'dan eskiyse 'güncel değer yok'. Nightscout yok; Android Dexcom Share kapsam dışı. Loop ajanı: G7 her 5 dk, Loop Health yazma izni sahipçe kontrol edilecek.
 
 ## M4 — Cihaz kabulü ve dağıtım
 
