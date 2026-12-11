@@ -62,3 +62,11 @@ kullanır. CPython 3.12 / PyTorch 2.8 CPU ile ölçülen ilk nötr çıktı:
 25 FPS, 336×336, 62 kare, 2,480 sn H.264 ve 2,479 sn AAC. Kayıtlı
 Türkçe WAV çevrimdışı üretildi. Dudak kapanışı ve mimiklerin tamamı için
 görsel kabul, iPhone/Watch performansı ve canlı entegrasyon bundan ayrıdır.
+
+İkinci ölçümde, eSpeak NG 1.52.0 Türkçe sesi (hız 145, 220 ms ön sessizlik)
+ile dört profil aynı koşulda karşılaştırıldı. Görüntü/ses 3,040/3,002 sn.
+Motorun B (234–263 ms) ve P (1019–1054 ms) aralıklarındaki 240 ms ve
+1040 ms karelerinde dudaklar aralık kaldı. 600 ms'de onaylı kaynakla
+çıktı karşılaştırıldığında gözlük biçimi genel olarak korunuyordu, ancak
+açık ağızda tel güvenilir seçilmiyordu. A/V toplam süre farkının bir
+kareden kısa olması fonem senkronunun doğrulandığı anlamına gelmez.

@@ -250,15 +250,22 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-11 DONE: Sabit DH_live Mini + iki SHA-256 ağırlıkla OSMesa/CPU üzerinden “Baba, naber?” işlendi. H.264 336×336/25 FPS, 62 kare, 2,480 sn video ve 2,479 sn AAC. Sessizlikte kapalı, konuşmada açık poz gözlendi. Görsel kabul ve gerçek iPhone/Watch testi yapılmadı; medya depoya eklenmedi.
 
 #### MAS-050 — DH_live Mini Türkçe kapanış ve kimlik korunumu ölçümü
-- Status: OPEN
+- Status: DONE
 - Depends: MAS-048
 - Work: B, P ve M içeren yeni yerel Türkçe WAV ile dört onaylı konuşma profilini yeniden üret. Dudak açıklığını kapanış ve ünlü boyunca zaman çizelgesinde karşılaştır. Aynı karedeki kaynak yüzle gözlük çevresini ve telin görünebildiği ağız bölgesini karşılaştır; nötr sonuçları ve telin seçilemediği örnekleri ayır.
 - Acceptance: Kaynak kare eşleşmesi, kapanış/ünlü zamanları ve kimlik ayrıntıları için açık kabul veya gözlenebilir engel belgelenir. Ücretsiz, çevrimdışı, Duix’siz kalır. Kişisel görüntü ve ses GitHub'a yazılmaz.
+- Evidence: 2026-12-11 DONE: eSpeak NG Türkçe fonem olaylarıyla dört CPU profili karşılaştırıldı. Her H.264 25 FPS/76 kare ve 3,040 sn, AAC 3,002 sn; fark <40 ms. 240 ms B ve 1040 ms P’de dört profilde dudak aralık kalıyor; açık A görüntüsü var ama diş teli açık karede güvenilir görünmüyor. 600 ms kaynak/çıktı eşleştirmesinde gözlük genel biçimi korunuyor. Bu bir ölçüm tamamlaması; MAS-033 görsel kabulden geçmedi.
+
+#### MAS-051 — DH_live Mini dudak kapanış gecikmesini gider
+- Status: OPEN
+- Depends: MAS-050
+- Work: Aynı eSpeak NG WAV ve fonem zamanlarıyla upstream Audio2bs pencere/başlangıç kırpmasının video saatine etkisini ölç. Sabit ofsetin bütün örneklerde işe yarayıp yaramadığını birden çok Türkçe cümlede karşılaştır. Gerekirse onaylı kapalı ağız referansını yalnız B/P/M ve sessizlikte, yumuşak geçişle kullanmayı deneysel olarak sınat; yüz ve gözlük katmanını değiştirme.
+- Acceptance: Dört ifade için B/P/M kapanışları ve açık A önce/sonra karelerle doğrulanır. Ses kesilip uzatılmaz ve <40 ms toplam akış farkı korunur; diğer seslerin doğallığı bozuluyorsa düzeltme üretimde açılmaz. Tel koruması MAS-033 için ayrı kabul ölçütüdür. Duix, ücretli servis, IPA/APK veya medya paylaşımı yok.
 - Evidence: -
 
 #### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
 - Status: BLOCKED
-- Depends: MAS-048, MAS-050
+- Depends: MAS-048, MAS-050, MAS-051
 - Work: Onaylı kısa klipleri önce nötrde, sonra diğer ruh hallerinde yerel avatar verisine çevir. MiniMates, ücretsiz bulut GPU veya yeni açık medya yok.
 - Acceptance: Aynı Türkçe sesle B/P/M kapanışı, açık A, gözlük, tel ve mimik kontrolü. Üretilen kişisel medya depoya eklenmez.
 - Evidence: 2026-12-11: Resmî arşivdeki dört model indirildi; üç hazırlık ağırlığı SHA-256 ile sabitlendi. Onaylı nötr klipten CPU ile 336×336, 25 FPS, 154 video karesi ve 77 eşleşen poz kaydı hazırlandı. Orijinal klip değişmedi. Açılma koşulu: güvenli yerel görüntüleyici/renderer ile aynı Türkçe sesin gerçek dudak hareketini üretip B/P/M, açık A, gözlük ve teli gözle doğrulamak. Hazırlanan paket konuşan video değildir. | 2026-12-11 OPEN: MAS-048: yerel renderer ve ilk gerçek Türkçe çıktı artık var. Aynı sesle kalan konuşma profillerini işle ve ağız, gözlük, tel ve mimikleri denetle. | 2026-12-11 BLOCKED: Nötr, hafif gülümseme, endişeli ve ciddi kaynaklar aynı WAV ile CPU’da gerçek videoya dönüştü. Dördü 62 kare; ses/görüntü 1 ms farkla bitti. Örnek karelerde kapalı ve açık ağız görüldü, ifadeler ayrışıyor; açık ağız karelerinde diş teli güvenilir şekilde seçilemiyor, P/M bu cümlede yok. Açılma koşulu: farklı fonemli örnek ve kaynakla karşılaştırılmış gözlük/tel koruması. Üretim bağlantısı yapılmadı.
