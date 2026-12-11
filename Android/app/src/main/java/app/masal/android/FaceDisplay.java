@@ -300,8 +300,10 @@ final class FaceDisplay extends FrameLayout {
                                   float q, float width, double t) {
             float cx = .534f, cy = .613f;
             float halfWidth = (.072f + .006f * expressionWidth()) * width;
-            float open = q * .020f;
+            float open = q * .026f;
             float jaw = q * .031f;
+            // Upper lip lifts too (about a third of the jaw drop), so speech is not lower-lip only.
+            float lift = q * .011f;
             float brow = 0;
             switch (expression) {
                 case "surprise": brow = -.008f; break;
@@ -321,7 +323,10 @@ final class FaceDisplay extends FrameLayout {
                     float dx = (x - cx) / .091f, dy = (y - cy) / .073f;
                     float mask = (float) Math.exp(-(dx * dx + dy * dy) * 1.65);
                     float lower = 1f / (1f + (float) Math.exp(-(y - cy - .011f) * 175f));
-                    float shiftY = jaw * mask * lower - q * .003f * mask * (1 - lower);
+                    // Tighter vertical falloff above the lip line keeps the nose and glasses still.
+                    float uy = (y - cy) / .032f;
+                    float upperMask = (float) Math.exp(-(dx * dx * 1.65 + uy * uy * 1.4));
+                    float shiftY = jaw * mask * lower - lift * upperMask * (1 - lower);
                     float shiftX = (x - cx) * (width - 1) * .42f * mask * q;
                     // Expressive forehead motion deliberately cuts off above the glasses rim.
                     if (y < .363f && y > .265f) {
@@ -338,13 +343,13 @@ final class FaceDisplay extends FrameLayout {
             }
             canvas.drawBitmapMesh(base, GRID, GRID, nodes, 0, null, 0, paint);
             if (q < .02f) return;
-            float x = left + cx * side, y = top + (cy + q * .004f) * side;
+            float x = left + cx * side, y = top + (cy + q * .002f) * side;
             float w = halfWidth * side;
             float h = open * side;
             cavity.reset();
             cavity.moveTo(x-w,y);
-            cavity.quadTo(x, y-h*.32f, x+w,y);
-            cavity.quadTo(x, y+h*1.78f, x-w,y);
+            cavity.quadTo(x, y-h*.85f, x+w,y);
+            cavity.quadTo(x, y+h*1.55f, x-w,y);
             cavity.close();
             cavityPaint.setColor(Color.rgb(57,32,35));
             cavityPaint.setAlpha(Math.min(255, (int) (145 + q * 105)));
