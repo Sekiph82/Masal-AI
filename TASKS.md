@@ -312,9 +312,23 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Gerçek iPhone’da B/P/M işaretleri aynı PCM’ye güvenilir bağlanırsa isteğe bağlı önizlemeye geç; ses ve işaretleri yalnız cihazda tut, araya girince eski turu at. Model kaynağı/tel ve saatte canlı aktarım ayrı kabul edilir.
 - Evidence: 2026-12-11 BLOCKED: Apple iki callback ve tampon içi bayt ofsetini belgeliyor, seçili tr-TR sesinde sıralama/tampon eşleme deneyi yok. Açılma koşulu: izinli cihaz önizlemesi; IPA/APK üretilmedi. MAS-055 yalnız dönüşüm sözleşmesi.
 
+#### MAS-057 — Duix ve yüz kalitesinden bağımsız Watch medya alıcısını sına
+- Status: DONE
+- Depends: MAS-040
+- Work: Var olan ses saati üstünde anonim/sentetik PCM ve küçük BGRA kareleri alacak kaynak düzeyi önizleme kutusu oluştur. Boyut, oturum, yeni tur, sıra ve geç gelen paketi denetle. Araya girince ve arka plana geçince eski sesi/kareyi at.
+- Acceptance: Swift sentetik testinde kare ses saatinden önce çıkmaz, tekrar/sıra hatası reddedilir, iptalden veya oturum yenilemeden sonra bayat paket çalışmaz. Canlı ağ/Watch oturumu, gerçek medya ve paketleme kullanma.
+- Evidence: 2026-12-11 DONE: Swift 6 kaynak testi: ses saati, boyut, sıra, iptal, eski oturum ve arka plan doğrulandı; altı MAS-040 regresyon grubu geçti. Anonim 64×64 BGRA ve PCM dışında gerçek medya yok. WatchConnectivity entegrasyonu ve cihaz/hoparlör kabulü yapılmadı.
+
+#### MAS-058 — Watch sentetik ölçüm göndericisi ve iptal protokolünü hazırla
+- Status: OPEN
+- Depends: MAS-057
+- Work: Güvenli anonim ses/kare deneyi için teker teker paket gönderen küçük gönderim durumu hazırla. Her gönderim için ACK veya hata/timeout bekle; iptalde eski kuyruğu ve yoldaki yanıtı geçersiz kıl. Ağ bağlama veya gerçek veri yok.
+- Acceptance: Sahte bağlantıda bir paket uçuşta, başarısızlıkta otomatik tekrar yok, iptal/yeni oturumdan sonra eski ACK hiçbir işi başlatmıyor. Tamamlandı sinyali son ses teslimine göre sıra koruyor. Gerçek WatchConnectivity teslim testi ayrı.
+- Evidence: -
+
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
-- Depends: MAS-032, MAS-033, MAS-047, MAS-054
+- Depends: MAS-032, MAS-033, MAS-047, MAS-054, MAS-058
 - Work: Sert harcama ve hız sınırı, parçalı TTS ses kuyruğunu gerçek iPhone’da ölçme, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
 - Acceptance: Gerçek saatten yeni soru, uygun yeni ses ve video, doğru mimik, kesintide tekrar etmeme. Apple derleme/imza ve sağlayıcıyı canlı açma izinleri korunur.
 - Evidence: -
