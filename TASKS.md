@@ -320,11 +320,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-11 DONE: Swift 6 kaynak testi: ses saati, boyut, sıra, iptal, eski oturum ve arka plan doğrulandı; altı MAS-040 regresyon grubu geçti. Anonim 64×64 BGRA ve PCM dışında gerçek medya yok. WatchConnectivity entegrasyonu ve cihaz/hoparlör kabulü yapılmadı.
 
 #### MAS-058 — Watch sentetik ölçüm göndericisi ve iptal protokolünü hazırla
-- Status: OPEN
+- Status: DONE
 - Depends: MAS-057
 - Work: Güvenli anonim ses/kare deneyi için teker teker paket gönderen küçük gönderim durumu hazırla. Her gönderim için ACK veya hata/timeout bekle; iptalde eski kuyruğu ve yoldaki yanıtı geçersiz kıl. Ağ bağlama veya gerçek veri yok.
 - Acceptance: Sahte bağlantıda bir paket uçuşta, başarısızlıkta otomatik tekrar yok, iptal/yeni oturumdan sonra eski ACK hiçbir işi başlatmıyor. Tamamlandı sinyali son ses teslimine göre sıra koruyor. Gerçek WatchConnectivity teslim testi ayrı.
-- Evidence: -
+- Evidence: 2026-12-11 DONE: Swift 6 sahte uçtan uca testinde bir paket uçuşta, ses bitişten önce, timeout ve red otomatik tekrarsız; iptalde kuyruk/önceki ACK geçersiz. Ağ ve gerçek cihaz yok. Saat hoparlörü, bağlantı ve kilitli iPhone kabulü MAS-034/025 kapsamında.
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
