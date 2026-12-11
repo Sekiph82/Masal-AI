@@ -1,6 +1,10 @@
 import Foundation
 import OSLog
 import WatchConnectivity
+#if os(watchOS)
+import AVFAudio
+import CoreGraphics
+#endif
 
 /// Reuses the configuration store's WCSession delegate. Activated only by an
 /// explicit developer launch flag on both peers; never sends live replies.
@@ -11,6 +15,9 @@ import WatchConnectivity
     private var inbox = MasalWatchPreviewInbox()
     private var requested = false
     private var acceptedCount = 0
+    private var player: AVAudioPlayer?
+    private var playback: Task<Void, Never>?
+    var onFrame: ((CGImage?) -> Void)?
     #else
     private var outbox = MasalWatchPreviewOutbox()
     private let clock = ContinuousClock()
@@ -29,6 +36,7 @@ import WatchConnectivity
             }
             sessionChanged()
         } else {
+            stopPlayback()
             inbox.leaveForeground()
             requested = false
         }
@@ -39,15 +47,19 @@ import WatchConnectivity
         guard Self.enabled, WCSession.isSupported() else { return }
         let bridge = WCSession.default
         #if os(watchOS)
-        guard let session = inbox.session, !requested,
-              bridge.activationState == .activated, bridge.isReachable else { return }
+        guard let session = inbox.session else { return }
+        guard bridge.activationState == .activated, bridge.isReachable else {
+            if requested { abort() }
+            return
+        }
+        guard !requested else { return }
         requested = true
         bridge.sendMessageData(MasalWatchBenchWire.start(session), replyHandler: { [weak self] receipt in
             if receipt != MasalWatchBenchWire.positive {
-                Task { @MainActor in self?.logger.notice("Paired bench unavailable") }
+                Task { @MainActor in self?.requestFailed(session) }
             }
         }, errorHandler: { [weak self] _ in
-            Task { @MainActor in self?.logger.notice("Paired bench request not delivered") }
+            Task { @MainActor in self?.requestFailed(session) }
         })
         #else
         if bridge.activationState != .activated || !bridge.isReachable { _ = outbox.cancel() }
@@ -57,11 +69,24 @@ import WatchConnectivity
     func receive(_ data: Data) -> Data {
         guard Self.enabled, data.count <= MasalWatchPreviewInbox.maxEnvelopeBytes else { return MasalWatchBenchWire.negative }
         #if os(watchOS)
-        guard requested, inbox.receive(data) == .accepted else { return MasalWatchBenchWire.negative }
+        guard requested, let session = inbox.session,
+              let packet = MasalWatchBenchWire.packet(data, session: session) else { return MasalWatchBenchWire.negative }
+        if packet.kind == .cancel {
+            guard inbox.receive(data) == .accepted else { return MasalWatchBenchWire.negative }
+            abort()
+            return MasalWatchBenchWire.positive
+        }
+        guard MasalWatchBenchWire.expected(packet, index: acceptedCount),
+              inbox.receive(data) == .accepted else { return MasalWatchBenchWire.negative }
         acceptedCount += 1
-        // This metric is delivery only. Do not play the fixture or count
-        // bytes accepted as speaker output, first picture, or lip sync.
         logger.notice("Anonymous packets accepted: \(self.acceptedCount)")
+        if packet.kind == .finish {
+            // ACK transport independently of the audio route and renderer.
+            playback = Task { @MainActor [weak self] in
+                guard !Task.isCancelled else { return }
+                await self?.playFixture(session: session)
+            }
+        }
         return MasalWatchBenchWire.positive
         #else
         guard let session = MasalWatchBenchWire.session(from: data),
@@ -70,6 +95,61 @@ import WatchConnectivity
         return MasalWatchBenchWire.positive
         #endif
     }
+
+    #if os(watchOS)
+    func abort() {
+        guard Self.enabled else { return }
+        stopPlayback()
+        inbox.leaveForeground()
+        requested = false
+    }
+
+    private func requestFailed(_ session: UUID) {
+        guard inbox.session == session else { return }
+        abort()
+        logger.notice("Paired bench request not delivered")
+    }
+
+    private func stopPlayback() {
+        playback?.cancel()
+        playback = nil
+        player?.stop()
+        player = nil
+        onFrame?(nil)
+    }
+
+    private func playFixture(session: UUID) async {
+        guard inbox.session == session,
+              let pcm = inbox.takePCM(session: session, revision: 1),
+              let wav = MasalWatchBenchWire.wav(pcm.bytes),
+              let player = try? AVAudioPlayer(data: wav),
+              player.prepareToPlay(), player.play() else {
+            logger.notice("Anonymous bench audio could not start")
+            return
+        }
+        self.player = player
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(1))
+        while !Task.isCancelled, inbox.session == session, player.isPlaying, clock.now < deadline {
+            if let sample = MasalWatchBenchWire.position(player.currentTime),
+               let frame = inbox.advance(session: session, revision: 1, heard: sample),
+               let provider = CGDataProvider(data: frame.bgra as CFData),
+               let image = CGImage(width: frame.width, height: frame.height,
+                                  bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: frame.rowBytes,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: [.byteOrder32Little,
+                                               CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue)],
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) {
+                onFrame?(image)
+                logger.notice("Anonymous frame submitted at audio sample \(sample)")
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        // A cancelled task must never clear a newer session's frame.
+        guard !Task.isCancelled, inbox.session == session else { return }
+        stopPlayback()
+    }
+    #endif
 
     #if os(iOS)
     private func pump() {

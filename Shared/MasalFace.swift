@@ -99,6 +99,14 @@ import ContactsUI
                 }
             }
         }
+        .overlay {
+            #if os(watchOS)
+            if MasalWatchBench.enabled, let picture = store.mediaBenchFrame {
+                Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                    .accessibilityHidden(true)
+            }
+            #endif
+        }
         .ignoresSafeArea()
         .background(Color.black)
         .contentShape(Rectangle())
@@ -145,6 +153,9 @@ import ContactsUI
                   let kind = AVAudioSession.InterruptionType(rawValue: raw) else { return }
             switch kind {
             case .began:
+                #if os(watchOS)
+                store.interruptMediaBench()
+                #endif
                 suspended = true
                 model.close(resetGreeting: false)
             case .ended:
@@ -233,6 +244,7 @@ import ContactsUI
     }
 
     private func portraitTapped() {
+        guard !MasalWatchBench.enabled else { return }
         guard store.configuration != nil else { showSettings(); return }
         #if os(watchOS)
         tapStarted = true
@@ -241,6 +253,7 @@ import ContactsUI
     }
 
     private func showSettings() {
+        guard !MasalWatchBench.enabled else { return }
         model.close()
         configure = true
     }

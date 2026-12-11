@@ -1,4 +1,7 @@
 import Foundation
+#if os(watchOS)
+import CoreGraphics
+#endif
 import Combine
 import Security
 import WatchConnectivity
@@ -76,6 +79,10 @@ private enum MasalKeychain {
     @Published private(set) var syncMessage = ""
     private var pending: [String: Any]?
     private let mediaBench = MasalWatchBench()
+    #if os(watchOS)
+    @Published private(set) var mediaBenchFrame: CGImage?
+    func interruptMediaBench() { mediaBench.abort() }
+    #endif
     private let watchingKey = "masal.configuration.v1"
     private let clearKey = "masal.clear.v1"
     private let revisionKey = "masal.revision.v1"
@@ -91,6 +98,11 @@ private enum MasalKeychain {
     }
 
     func setMediaBenchForeground(_ active: Bool) {
+        #if os(watchOS)
+        if MasalWatchBench.enabled {
+            mediaBench.onFrame = { [weak self] frame in self?.mediaBenchFrame = frame }
+        }
+        #endif
         mediaBench.setForeground(active)
     }
 

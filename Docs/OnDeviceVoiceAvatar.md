@@ -132,9 +132,13 @@ yerine geçmez. Hesap veya ödeme ayarına dokunulmadı.
 
 Geliştirici bayrağı `--masal-watch-media-bench` her iki uçta açıkken
 saat, ön planda tek kullanımlık oturumla anonim WatchConnectivity
-deneyini başlatabilir. Bir sessiz PCM paketi ve bir 16×16 düz kare
-yollar; log yalnız paket kabulünü bildirir, hoparlör/ekran çalışması
-sayılmaz. Bu modda gerçek konuşma başlatılmaz. Normal başlangıçta
-deney kapalıdır. [Apple'ın mesaj API'si](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata(_:replyhandler:errorhandler:))
+deneyini başlatabilir. Testte 200 ms'lik sabit bir ton ve iki 16×16
+renk karesi kullanılır. Kareler 20 ve 100 ms'de
+[AVAudioPlayer oynatma konumuna](https://developer.apple.com/documentation/avfaudio/avaudioplayer/currenttime)
+göre seçilir. Paket onayı ile çizim isteği ayrı loglanır; ikisi de gerçek
+hoparlör sesi, ekrandaki ilk piksel ya da dudak senkronu kanıtı değildir.
+Arka plana geçiş, kopma ve ses kesintisi sentetik oynatmayı temizler.
+Bu modda gerçek konuşma başlatılmaz. Normal başlangıçta deney kapalıdır.
+[Apple'ın mesaj API'si](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata(_:replyhandler:errorhandler:))
 eş cihazın etkinliğine ve ulaşılabilirliğine bağlıdır; cihaz verimi
 ve kilitli iPhone kabulü henüz ölçülmedi.

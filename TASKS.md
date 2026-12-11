@@ -333,12 +333,19 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Dört paketlik sentetik uç testi, iOS/watchOS Swift ayrıştırma ve Xcode proje sözdizimi geçer; varsayılan kullanım değişmez. Gerçek SDK derlemesi, saat hoparlörü ve fiziksel teslim başarısı bu işin kabulü değildir.
 - Evidence: 2026-12-11 DONE: Geliştirici bayrağıyla aynı eşleşmiş WCSession delegesinde nonce ve dört sentetik paket yolu eklendi; gerçek mikrofon akışı bu modda çalışmaz. Üç Swift sentetik alıcı/gönderici/protokol testi, iki Apple hedefi kaynak ayrıştırması ve plutil proje kontrolü geçti. Xcode derleme, kurulum ve fiziksel bağlantı yok.
 
+#### MAS-061 — Anonim saat deneyinde ses ve kare oynatmayı kaynakta bağla
+- Status: DONE
+- Depends: MAS-059
+- Work: Yalnız mevcut geliştirici modu için kısa sentetik ton ve iki sentetik renk karesi kullan. Ses oynatıcı konumunu 16 kHz saate çevir, gelen kareleri bu saate göre göster. Ön plandan çıkınca, bağlantı kopunca ve kesilince temizle.
+- Acceptance: PCM/WAV ve kare zamanlaması yerel testlerden geçsin; eski oturum, fazla paket ve üretim medyası kabul edilmesin. Gerçek hoparlör, ekran ve Apple SDK doğrulaması MAS-060'da açık kalsın. Derleme ve kişisel medya yok.
+- Evidence: 2026-12-11 DONE: Beş sıralı paket, 16 kHz WAV, iki PCM saatine bağlı kare ve yabancı veri reddi yerel Swift testlerinden geçti. Inbox/outbox ve iOS/watchOS ayrıştırma kontrolleri geçti. Apple SDK derlemesi ve gerçek cihaz testi yok.
+
 #### MAS-060 — Eşleşmiş cihazlarda anonim aktarımı ölç
 - Status: BLOCKED
-- Depends: MAS-059
-- Work: İlk yetkili cihaz testinde iki uçta geliştirici modunu aç; saat ön planda ve şarjda değil, telefon kilitli, laptop kapalı. Önce 4 anonim paketin geçiş ve ACK sürelerini ölç; sonra gerçek hoparlör/kare ve araya girme ölçümlerini ayrı test et. Cihaz kabulü olmadan başarı ilan etme.
+- Depends: MAS-061
+- Work: İlk yetkili cihaz testinde iki uçta geliştirici modunu aç; saat ön planda ve şarjda değil, telefon kilitli, laptop kapalı. Önce anonim paketlerin geçiş ve ACK sürelerini ölç; sonra gerçek hoparlör/kare ve araya girme ölçümlerini ayrı test et. Cihaz kabulü olmadan başarı ilan etme.
 - Acceptance: Gerçek iPhone ve Apple Watch sonuçları, kilitli telefon, kopan bağlantı, eski oturum, ilk ses/kare ve kesinti olarak ayrı kaydedilir. Kaynak testi veya eş cihazın uyanması fiziksel kabul değildir.
-- Evidence: 2026-12-11 BLOCKED: Yetkili cihaz paketi ve Watch doğrulaması yok; MAS-059 yalnız anonim mesaj teslimi için kaynak yolu sağlar.
+- Evidence: 2026-12-11 BLOCKED: Yetkili cihaz paketi ve Watch doğrulaması yok; MAS-059 ve MAS-061 aktarım ve oynatma için kaynak sağlar; fiziksel ölçüm yok.
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
