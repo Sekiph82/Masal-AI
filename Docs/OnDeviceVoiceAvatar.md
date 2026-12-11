@@ -44,3 +44,21 @@ Deneme kipinde Claude SSE olayı tamamlanmış bir cümle verince yerel TTS çal
 2026-12-11: Resmî [DH_live checkpoint açıklamasından](https://github.com/kleinlee/DH_live/blob/4467e97cd97194c2c54762043cf121c6d313db12/README_en.md#checkpoint) bağlı arşivdeki SCRFD, face landmarker, DINet Mini ve LSTM modelleri yerelde alındı. Hazırlık aracı çalıştırmadan önce kaynak kodu sürümünü ve üç hazırlık dosyasının SHA-256 değerini karşılaştırır. Bunlar bu indirmede sabitlenen değerlerdir, geliştirici imzası değildir. Dış ağırlık yükleme PyTorch'un tensor-only kipindedir; model dosyaları ve çıktı GitHub'a yüklenmez.
 
 CPU denemesi için Python 3.12, PyTorch 2.8 CPU, OpenCV, tqdm, scikit-learn, kaldi-native-fbank, PyGLM ve FFmpeg kullanıldı. Upstream kaynak dosyaları değiştirilmeden Windows'a özgü FFmpeg bayrağı Linux'ta etkisizleştirildi. Onaylı `listening.mp4` klibinden yerelde 336×336, 25 FPS bir paket üretildi: 154 sessiz video karesi, 77 poz kaydı. Orijinal 30 FPS klip değişmedi. Bu paket ağız hareketi üretmeye girdi sağlar; **Türkçe sesle konuşan video veya Watch testi değildir.**
+
+### Duix olmadan yerel DH_live önizlemesi
+
+Hazırlanmış nötr avatarı doğrulamak için Linux'ta GLFW 3.4, Mesa OSMesa,
+PyOpenGL, CPU PyTorch, OpenCV Headless, Kaldi Native Fbank ve FFmpeg gerekir.
+Bu yol bir görüntü sunucusu açmaz, model servisine bağlanmaz ve iOS SDK'sı değildir.
+
+```sh
+python Tools/render_dh_preview.py --upstream /path/to/DH_live \
+  --avatar /private/dh/neutral --audio /private/turkish-16k-mono.wav \
+  --out /private/masal-neutral.mp4
+```
+
+Araç yalnız sabit upstream revizyonunu ve doğrulanmış tensör ağırlıklarını
+kullanır. CPython 3.12 / PyTorch 2.8 CPU ile ölçülen ilk nötr çıktı:
+25 FPS, 336×336, 62 kare, 2,480 sn H.264 ve 2,479 sn AAC. Kayıtlı
+Türkçe WAV çevrimdışı üretildi. Dudak kapanışı ve mimiklerin tamamı için
+görsel kabul, iPhone/Watch performansı ve canlı entegrasyon bundan ayrıdır.

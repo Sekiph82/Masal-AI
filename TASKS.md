@@ -242,12 +242,19 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Yetkisiz, sesli ve büyük gövdeler upstream'e gitmez; akış ilk veriyi sonunu beklemeden iletir. Eski cihaz akışı varsayılan kalır.
 - Evidence: 3 Worker testi, 29 mevcut arka uç testi geçti; Swift/gerçek cihaz henüz çalıştırılmadı. Uçtan uca kabul MAS-034.
 
-#### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
-- Status: BLOCKED
+#### MAS-048 — Duix olmadan nötr avatarı çevrimdışı Türkçe konuştur
+- Status: DONE
 - Depends: -
+- Work: Onaylı nötr DH_live Mini paketini CPU'da, ağ ve görüntü sunucusu olmadan, yerel 16 kHz Türkçe WAV ile çalıştır. Çalıştırıcı sabit upstream revizyonunu ve iki ağırlığın SHA-256 değerlerini doğrulasın; sadece tensör yüklesin. MP4 ile sesi yerel ve depo dışında tut.
+- Acceptance: Aynı WAV ile tekrar çalıştırılabilen H.264/AAC çıktı, 336×336/25 FPS ve bir video karesi içinde eşleşen akış süreleri. Sessizlik ve konuşma karelerinde farklı ağız pozları gözlenir. Canlı cihaz ve mimik kalitesi kabulü MAS-033/034 kapsamında kalır.
+- Evidence: 2026-12-11 DONE: Sabit DH_live Mini + iki SHA-256 ağırlıkla OSMesa/CPU üzerinden “Baba, naber?” işlendi. H.264 336×336/25 FPS, 62 kare, 2,480 sn video ve 2,479 sn AAC. Sessizlikte kapalı, konuşmada açık poz gözlendi. Görsel kabul ve gerçek iPhone/Watch testi yapılmadı; medya depoya eklenmedi.
+
+#### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
+- Status: OPEN
+- Depends: MAS-048
 - Work: Onaylı kısa klipleri önce nötrde, sonra diğer ruh hallerinde yerel avatar verisine çevir. MiniMates, ücretsiz bulut GPU veya yeni açık medya yok.
 - Acceptance: Aynı Türkçe sesle B/P/M kapanışı, açık A, gözlük, tel ve mimik kontrolü. Üretilen kişisel medya depoya eklenmez.
-- Evidence: 2026-12-11: Resmî arşivdeki dört model indirildi; üç hazırlık ağırlığı SHA-256 ile sabitlendi. Onaylı nötr klipten CPU ile 336×336, 25 FPS, 154 video karesi ve 77 eşleşen poz kaydı hazırlandı. Orijinal klip değişmedi. Açılma koşulu: güvenli yerel görüntüleyici/renderer ile aynı Türkçe sesin gerçek dudak hareketini üretip B/P/M, açık A, gözlük ve teli gözle doğrulamak. Hazırlanan paket konuşan video değildir.
+- Evidence: 2026-12-11: Resmî arşivdeki dört model indirildi; üç hazırlık ağırlığı SHA-256 ile sabitlendi. Onaylı nötr klipten CPU ile 336×336, 25 FPS, 154 video karesi ve 77 eşleşen poz kaydı hazırlandı. Orijinal klip değişmedi. Açılma koşulu: güvenli yerel görüntüleyici/renderer ile aynı Türkçe sesin gerçek dudak hareketini üretip B/P/M, açık A, gözlük ve teli gözle doğrulamak. Hazırlanan paket konuşan video değildir. | 2026-12-11 OPEN: MAS-048: yerel renderer ve ilk gerçek Türkçe çıktı artık var. Aynı sesle kalan konuşma profillerini işle ve ağız, gözlük, tel ve mimikleri denetle.
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
