@@ -4,14 +4,14 @@ Windows’ta çalışan özel ses servisi; iPhone, Android ve Apple Watch’ta M
 
 ## Kaynaklar
 
-- [Windows arka ucu ve ChatGPT ile giriş](Backend/README.md)
+- [Windows arka ucu ve Claude API](Backend/README.md)
 - [GitHub Issue → Claude Code Channels](Backend/ClaudeChannel/README.md)
 - [iPhone ve Apple Watch](Shared/APPLE.md)
 - [Android](Android/README.md)
 - [On animasyon, V4](Assets/Animations/V4)
 - [Davranış ve kabul ölçütleri](Docs/Conversation.md)
 
-**Durum:** Kaynak kod, yerel servis testleri ve örnek ses hizalaması hazır. ChatGPT plan bağlantısı, gerçek Claude oturumu, dış ağdan saat erişimi ve cihaz mikrofonu/yankı/arama akışı henüz doğrulanmadı. Takvim ve Loop bilgilerini bu sürümde okuyormuş gibi göstermeyin. Otomatik APK ve IPA derlemeleri kapalı.
+**Durum:** Kaynak kod, yerel servis testleri ve örnek ses hizalaması hazır. Windows sunucusunun canlı Claude API çağrısı, gerçek Claude oturumu, dış ağdan saat erişimi ve cihaz mikrofonu/yankı/arama akışı henüz doğrulanmadı. Takvim ve Loop bilgilerini bu sürümde okuyormuş gibi göstermeyin. Otomatik APK ve IPA derlemeleri kapalı.
 
 ## Gizlilik
 

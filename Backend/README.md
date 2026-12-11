@@ -2,13 +2,12 @@
 
 Windows’ta çalışan özel ağ servisi. iPhone, Android ve watchOS istemcileri aynı protokolü kullanır; cihazda uçtan uca doğrulama ayrıca yapılmalıdır.
 
-1. Ayrı bir Python 3.11 ortamı oluşturup `pip install -r requirements.txt` çalıştırın.
-2. Türkçe eSpeak NG’yi kurun ve gerekirse `MASAL_ESPEAK_EXE` yolunu ayarlayın. ChatGPT için Windows’ta Node.js 22.12+ ve Git ile `powershell -File .\ChatGPT\setup.ps1 -SignIn` çalıştırın. Açılan resmî tarayıcı sayfasında **MASAL AI** için ChatGPT plan kullanımına açıkça izin verin. Ayrı ücretli API anahtarı yoktur; uygun plan kotası geçerlidir. Kredi paylaşımı istemiyorsanız ChatGPT ayarlarında açmayın. Onay yoksa MASAL başka sağlayıcıya dönmez.
-   - Sunucuyu açacağınız PowerShell oturumunda `$env:MASAL_SIWC_DEVKIT = "$env:LOCALAPPDATA\MasalAI\siwc-devkit"` ayarlayın (özel bir yol seçtiyseniz onu kullanın). Kayıtlar Windows kullanıcı hesabına bağlı şifreli depoda saklanır; parola, çerez veya erişim anahtarı paylaşılmaz.
-   - OpenAI’ye yalnız konuşma metni ve sınırlı oturum bağlamı iletilir. Mevcut ChatGPT sohbetleri ve hafızası MASAL’a aktarılmaz. MASAL GitHub repo içeriğini okumaz.
+1. Ayrı bir Python 3.12 ortamı oluşturup `pip install -r requirements.txt` çalıştırın.
+2. Türkçe eSpeak NG’yi kurun ve gerekirse `MASAL_ESPEAK_EXE` yolunu ayarlayın. Sohbet yalnız Claude API ile yapılır (iPhone, Android ve Windows aynı yol; GPT yok). Sunucuyu açacağınız PowerShell oturumunda sahibin anahtarını `ANTHROPIC_API_KEY` olarak siz girin; model `MASAL_CLAUDE_MODEL` ile değişir (varsayılan `claude-opus-5-5`).
+   - Claude'a yalnız konuşma metni ve son 8 mesajlık oturum bağlamı gider. Ses, rehber, takvim ve sağlık değerleri gönderilmez. MASAL GitHub repo içeriğini okumaz.
 3. [Vislign](https://github.com/OGskrrt/Vislign) modülünü Python yoluna ekleyin. Çalışan denemede CPU PyTorch 2.8.0, torchaudio 2.8.0 ve MMS forced-alignment modeli kullanıldı. Üretim ortamında sürümleri sabitleyin ve model indirmesini ilk konuşmadan önce tamamlayın.
 4. Rastgele ve en az 32 karakterli `MASAL_DEVICE_TOKEN` belirleyin. Repo, IPA veya APK içine koymayın. Yalnız yerel deneme: `python masal_server.py`. Telefon veya saate erişim için cihazların güvendiği bir HTTPS sertifikasıyla `--bind 0.0.0.0 --cert ... --key ...` kullanın. Sunucuyu internete doğrudan açmayın.
-5. Servis testleri: `python -m unittest discover -s tests -v`. Testler ChatGPT hesabına bağlanmaz ve telefon aramaz. Üretim sağlayıcılarının gerçek çalışması ayrıca doğrulanmalı.
+5. Servis testleri: `python -m unittest discover -s tests -v`. Testler Claude API'ye bağlanmaz (sahte istemci) ve telefon aramaz. Üretim sağlayıcılarının gerçek çalışması ayrıca doğrulanmalı.
 
 ## V1
 

@@ -145,40 +145,64 @@ class WhisperLocal:
             return " ".join(x.text.strip() for x in segments).strip()[:1600]
 
 
-class ChatGPTConversation:
-    """Use the owner's explicitly shared ChatGPT plan, not an API key."""
-    def __init__(self, executable: str):
-        self.executable = executable
-        self.bridge = Path(__file__).resolve().parent / "ChatGPT" / "bridge.mjs"
-        self.lock = threading.Lock()
+CLAUDE_INSTRUCTIONS = " ".join((
+    "Türkçe konuşan MASAL adlı yardımcıya kısa bir sesli yanıt yaz.",
+    "Yüz ifadesi için öncelikle kendi söyleyeceğin yanıtın tonunu seç; kullanıcının sözcüklerini otomatik taklit etme.",
+    "Sıradan bilgi için neutral, sıcak karşılama için smile, kutlama için joy, gerçek şaşkınlık için surprise kullan.",
+    "Ciddi açıklama için serious, kaygı veya uyarı için concern, üzücü haber için sad seç. Belirsizse neutral seç.",
+    "Söylenebilecek doğal ve kısa cümleler kullan; kod blokları veya biçimlendirme kullanma.",
+    "Gerçek insan olduğunu, bir aramayı veya başka bir işlemi yaptığını iddia etme.",
+    "Bir GitHub reposunu incelemiş veya bir proje görevini yürütmüş gibi konuşma.",
+))
+CLAUDE_REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "text": {"type": "string"},
+        "expression": {"type": "string", "enum": sorted(EXPRESSIONS)},
+    },
+    "required": ["text", "expression"],
+    "additionalProperties": False,
+}
+
+
+class ClaudeConversation:
+    """Claude Messages API with the owner's key (ANTHROPIC_API_KEY). Only transcript text and the short
+    in-memory history are sent; audio, contacts, calendar and health values never reach this call."""
+    def __init__(self, model: str, client=None):
+        if client is None:
+            import anthropic
+            client = anthropic.Anthropic(timeout=40.0, max_retries=1)
+        self.client = client
+        self.model = model
 
     def __call__(self, prompt: str, history: list[dict[str, str]]) -> dict[str, str]:
-        payload = {"history": history, "user": prompt}
-        env = dict(os.environ)
-        for name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
-            env.pop(name, None)
+        messages = [{"role": h["role"], "content": h["text"]} for h in history
+                    if h.get("role") in ("user", "assistant") and h.get("text")]
+        messages.append({"role": "user", "content": prompt})
         try:
-            with self.lock:
-                proc = subprocess.run(
-                    [self.executable, str(self.bridge), "ask"],
-                    input=json.dumps(payload, ensure_ascii=False),
-                    capture_output=True, text=True, encoding="utf-8", env=env,
-                    timeout=48, check=True,
-                )
-            result = json.loads(proc.stdout)["result"]
-            try:
-                obj = json.loads(result)
-            except (ValueError, TypeError):
-                obj = {"text": str(result), "expression": "neutral"}
-            if not isinstance(obj, dict):
-                raise ProviderError("invalid AI reply")
+            reply = self.client.beta.messages.create(
+                model=self.model,
+                max_tokens=2000,
+                system=CLAUDE_INSTRUCTIONS,
+                messages=messages,
+                output_config={"effort": "low",
+                               "format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            )
+            if reply.stop_reason == "refusal":
+                raise ProviderError("AI declined")
+            raw = "".join(b.text for b in reply.content if b.type == "text")
+            obj = json.loads(raw)
             text = str(obj.get("text", "")).strip()[:480]
             if not text:
                 raise ProviderError("empty AI reply")
             expression = obj.get("expression", "neutral")
-            return {"text": text, "expression": expression if isinstance(expression, str) and expression in EXPRESSIONS else "neutral"}
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError) as e:
-            raise ProviderError("ChatGPT plan connection unavailable") from e
+            return {"text": text, "expression": expression if expression in EXPRESSIONS else "neutral"}
+        except ProviderError:
+            raise
+        except Exception as e:  # SDK connection/status errors, invalid JSON
+            raise ProviderError("Claude API unavailable") from e
 
 
 CLOSED_VISEMES = frozenset(("REST", "MBP", "SIL", "SP", "SILENCE"))
@@ -652,7 +676,7 @@ if __name__ == "__main__":
     if len(device_token) < 32:
         p.error("set MASAL_DEVICE_TOKEN before starting")
     stt = WhisperLocal(os.environ.get("MASAL_WHISPER_MODEL", "small"))
-    llm = ChatGPTConversation(os.environ.get("MASAL_NODE_EXE", "node"))
+    llm = ClaudeConversation(os.environ.get("MASAL_CLAUDE_MODEL", "claude-opus-5-5"))
     tts = Synthesis(os.environ.get("MASAL_ESPEAK_EXE", "espeak-ng"), "vislign")
     outbox = os.environ.get("MASAL_CLAUDE_OUTBOX")
     channel_projects = os.environ.get("MASAL_CLAUDE_PROJECTS")
