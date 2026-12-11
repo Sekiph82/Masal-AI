@@ -56,10 +56,10 @@ def main() -> int:
             issue = jobs.create(a.project, a.text, a.job_id)  # exactly once
         except IssueError as e:
             log.update(error=str(e), uncertain=e.uncertain)
-            print(json.dumps(log, ensure_ascii=False))
+            print(json.dumps(log))  # ASCII: PS 5.1 job output is not UTF-8-safe
             return 2
     log.update(issue=issue.url, body_sha256=issue.body_sha256)
-    print(json.dumps({"issue": issue.url, "resent": bool(a.issue_url)}, ensure_ascii=False), flush=True)
+    print(json.dumps({"issue": issue.url, "resent": bool(a.issue_url)}), flush=True)
 
     deadline = time.monotonic() + a.minutes * 60
     attempts = 0
@@ -74,7 +74,7 @@ def main() -> int:
     log["send_attempts"] = attempts
     if not log.get("channel_accepted"):
         log["channel_accepted"] = False
-        print(json.dumps(log, ensure_ascii=False))
+        print(json.dumps(log))  # ASCII: PS 5.1 job output is not UTF-8-safe
         return 3
 
     state = ""
@@ -88,7 +88,7 @@ def main() -> int:
             break
         time.sleep(3)
     log["final_status"] = state
-    print(json.dumps(log, ensure_ascii=False))
+    print(json.dumps(log))  # ASCII: PS 5.1 job output is not UTF-8-safe
     return 0
 
 
