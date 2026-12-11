@@ -39,7 +39,14 @@ def probe(path):
         ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)], timeout=15))["streams"]
 
 
-def render(upstream, avatar, audio, output):
+def preview_video_filter(missing, expected, delay):
+    if not (0 <= delay <= 5):
+        raise ValueError("Choose 0–5 video frames of experimental delay")
+    return (f"tpad=start_mode=clone:start={delay}:stop_mode=clone:stop={missing},"
+            f"trim=end_frame={expected}")
+
+
+def render(upstream, avatar, audio, output, delay_frames=0):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(upstream), *args], text=True, timeout=15).strip()
 
@@ -88,7 +95,7 @@ def render(upstream, avatar, audio, output):
         result = work / "preview.mp4"
         subprocess.run([
             "ffmpeg", "-v", "error", "-nostdin", "-i", str(raw), "-i", str(work / "audio.wav"),
-            "-map", "0:v:0", "-map", "1:a:0", "-vf", f"tpad=stop_mode=clone:stop={missing}",
+            "-map", "0:v:0", "-map", "1:a:0", "-vf", preview_video_filter(missing, expected_frames, delay_frames),
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
             str(result)], check=True, timeout=40)
         streams = {s["codec_type"]: s for s in probe(result)}
@@ -103,8 +110,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("upstream", "avatar", "audio", "out"):
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
+    parser.add_argument("--delay-frames", type=int, choices=range(6), default=0,
+                        help="Offline comparison only: delay video by this many frames without changing audio")
     args = parser.parse_args()
     try:
-        render(args.upstream, args.avatar, args.audio, args.out)
+        render(args.upstream, args.avatar, args.audio, args.out, args.delay_frames)
     except (ValueError, OSError, EOFError, KeyError, wave.Error, subprocess.SubprocessError) as exc:
         raise SystemExit(f"Offline preview failed: {exc}")

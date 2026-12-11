@@ -70,3 +70,9 @@ Motorun B (234–263 ms) ve P (1019–1054 ms) aralıklarındaki 240 ms ve
 çıktı karşılaştırıldığında gözlük biçimi genel olarak korunuyordu, ancak
 açık ağızda tel güvenilir seçilmiyordu. A/V toplam süre farkının bir
 kareden kısa olması fonem senkronunun doğrulandığı anlamına gelmez.
+
+Çevrimdışı, eş sesli A/B için isteğe bağlı `--delay-frames 3` seçeneği
+vardır; varsayılan sıfırdır. İki cümle ve dört mimikten oluşan sekiz
+çiftte ses ve kare sayısı değişmedi. Bazı B/A geçişleri iyileşti,
+ancak tek sabit gecikme her P/M kapanışını düzeltmedi. Bu seçenek cihaz
+uygulamasında etkin değildir.

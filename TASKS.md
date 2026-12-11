@@ -256,12 +256,19 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Kaynak kare eşleşmesi, kapanış/ünlü zamanları ve kimlik ayrıntıları için açık kabul veya gözlenebilir engel belgelenir. Ücretsiz, çevrimdışı, Duix’siz kalır. Kişisel görüntü ve ses GitHub'a yazılmaz.
 - Evidence: 2026-12-11 DONE: eSpeak NG Türkçe fonem olaylarıyla dört CPU profili karşılaştırıldı. Her H.264 25 FPS/76 kare ve 3,040 sn, AAC 3,002 sn; fark <40 ms. 240 ms B ve 1040 ms P’de dört profilde dudak aralık kalıyor; açık A görüntüsü var ama diş teli açık karede güvenilir görünmüyor. 600 ms kaynak/çıktı eşleştirmesinde gözlük genel biçimi korunuyor. Bu bir ölçüm tamamlaması; MAS-033 görsel kabulden geçmedi.
 
+#### MAS-052 — Çevrimdışı A/B için sabit görüntü gecikmesi ekle
+- Status: DONE
+- Depends: MAS-050
+- Work: DH önizleme aracında 0–5 karelik isteğe bağlı gecikme. Varsayılan sıfır. Ses ve kare sayısı aynı kalır; ayar cihaz uygulamasına taşınmaz.
+- Acceptance: Sentetik FFmpeg testi sıfır ve üç kare davranışını doğrular. İki Türkçe cümle ve dört profilde sekiz karşılaştırmanın ses özeti ve kare sayısı değişmez; görüntü/ses uzunluğu farkı <40 ms.
+- Evidence: 2026-12-11 DONE: Çevrimdışı --delay-frames eklendi, varsayılan 0. İki sentetik FFmpeg testi geçti. İki cümle × dört profilde 0/3 kareli sekiz A/B çiftinde ses özeti ve kare sayısı eşit; A/V süre farkı 32–38 ms. Üretim ayarı ve kişisel medya değişmedi.
+
 #### MAS-051 — DH_live Mini dudak kapanış gecikmesini gider
 - Status: OPEN
-- Depends: MAS-050
+- Depends: MAS-050, MAS-052
 - Work: Aynı eSpeak NG WAV ve fonem zamanlarıyla upstream Audio2bs pencere/başlangıç kırpmasının video saatine etkisini ölç. Sabit ofsetin bütün örneklerde işe yarayıp yaramadığını birden çok Türkçe cümlede karşılaştır. Gerekirse onaylı kapalı ağız referansını yalnız B/P/M ve sessizlikte, yumuşak geçişle kullanmayı deneysel olarak sınat; yüz ve gözlük katmanını değiştirme.
 - Acceptance: Dört ifade için B/P/M kapanışları ve açık A önce/sonra karelerle doğrulanır. Ses kesilip uzatılmaz ve <40 ms toplam akış farkı korunur; diğer seslerin doğallığı bozuluyorsa düzeltme üretimde açılmaz. Tel koruması MAS-033 için ayrı kabul ölçütüdür. Duix, ücretli servis, IPA/APK veya medya paylaşımı yok.
-- Evidence: 2026-12-11: Ağız içi koyu piksel oranıyla ±120 ms tarandı. Bu tek WAV'da dört profilde 120 ms daha eski görüntüyü seçmek B/P/M ile açık A'yı mevcut sıralamadan daha iyi ayrıştırdı. Bu kaba ölçü, kesin ofset veya görsel kabul değildir; ikinci farklı cümle ve kare incelemesi gerekli. İkinci cümlede nötr profil: üç kare (120 ms) gecikme 240/400 ms B kapanışlarını ve 320/560 ms A açılışlarını örnek karelerde iyileştirdi. 94 kare/25 FPS; AAC içeriği değişmedi, toplam A/V süre farkı 32 ms. Üretim ayarı değişmedi; diğer profiller ve P/M kabulü açık.
+- Evidence: 2026-12-11: Ağız içi koyu piksel oranıyla ±120 ms tarandı. Bu tek WAV'da dört profilde 120 ms daha eski görüntüyü seçmek B/P/M ile açık A'yı mevcut sıralamadan daha iyi ayrıştırdı. Bu kaba ölçü, kesin ofset veya görsel kabul değildir; ikinci farklı cümle ve kare incelemesi gerekli. İkinci cümlede nötr profil: üç kare (120 ms) gecikme 240/400 ms B kapanışlarını ve 320/560 ms A açılışlarını örnek karelerde iyileştirdi. 94 kare/25 FPS; AAC içeriği değişmedi, toplam A/V süre farkı 32 ms. Üretim ayarı değişmedi; diğer profiller ve P/M kabulü açık. İki cümle dört mimikte tekrar karşılaştırıldı: erken B ve açık A örnekleri genel olarak iyileşti, fakat 1040 ms P ve 1480 ms M hâlâ bazı profillerde aralık; 1480 ms M'de dört profil de koyu ağız alanı ölçüsünde kötüleşti. Sabit ofset üretim için doğrulanmadı; sıradaki iş zaman işaretli, yalnız ağız bölgesine uygulanan geçici kapanış denemesi.
 
 #### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
 - Status: BLOCKED
