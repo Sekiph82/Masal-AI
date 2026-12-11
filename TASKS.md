@@ -292,11 +292,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-11 DONE: iPhone deney modunda mikrofon başlatıldıktan sonra onaylı Türkçe açılış yerel Apple TTS ve mevcut MOSS yedeğine bağlı; açılış endpointi kullanılmaz. Swift 6.2.4: normal akış, sentez sırasında tur değişimi, oynatma sırasında yeni tur, hata ve görev iptali için 5 kontrol geçti. iOS/watchOS kaynak ayrıştırma ile akış regresyonu geçti; Apple SDK ve gerçek cihaz kabulü yok.
 
 #### MAS-054 — Claude önizlemesi için harcama ve hız sınırını çevrimdışı hazırla
-- Status: OPEN
+- Status: DONE
 - Depends: MAS-032
 - Work: Mevcut MAS-034 güvenlik işini bağımsız ayır. /v2/reply için doğrulanmış isteklerden önce güvenli bütçe rezervasyonu ve hız sınırlama sözleşmesi tasarla; eşzamanlı istek, takvim dönümü, yetersiz bütçe, rezervasyon servisi hatası ve iptali sahte uçlarla test et. Canlı sağlayıcı, dağıtım veya ücret yok.
 - Acceptance: Bütçe/hız kapısı güvenli biçimde kapalı kalır; reddedilen veya ölçülemeyen istek sağlayıcıya ulaşmaz. Sınırlar değiştirilmeden önce mevcut fiyat ve ücretsiz çalışma koşulları resmî kaynakla doğrulanır; sahte rezervasyon tek başına canlı sert sınır diye raporlanmaz.
-- Evidence: -
+- Evidence: 2026-12-11 DONE: Sabit dakika ve UTC ay için atomik SQLite rezervasyonu; geçersiz/eksik ayar, limit, kesinti ve iptalde Claude çağrısı yok. Altı yerel Node/SQLite ve sahte sağlayıcı testi geçti. Cloudflare veya Claude üzerinde ayar/harcama/çağrı yok; gerçek harcama sınırı ayrı workspace ayarıyla doğrulanmalı.
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN

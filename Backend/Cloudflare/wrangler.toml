@@ -1,6 +1,14 @@
 name = "masal-voice-preview"
-main = "worker.mjs"
+main = "entry.mjs"
 compatibility_date = "2026-12-10"
 
 [observability]
 enabled = false
+
+[[durable_objects.bindings]]
+name = "MASAL_RELAY_QUOTA"
+class_name = "MasalRelayQuota"
+
+[[migrations]]
+tag = "relay-quota-v1"
+new_sqlite_classes = ["MasalRelayQuota"]

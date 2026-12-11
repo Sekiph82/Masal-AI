@@ -86,3 +86,22 @@ katsayıları yumuşakça sıfıra iner. İki Türkçe cümlenin dört profilind
 örnek kapanış aralığı yerel yüz noktası kestiriminde 0,465 pikseli
 aşmadı. Ses özetleri değişmedi, A/V farkı 32–38 ms kaldı. Bu ölçüm diş
 teli görünürlüğü, gerçek zamanlı çalışma veya iPhone/Watch kabulü değildir.
+
+### Claude önizleme sınırı (yerel test, dağıtım yok)
+
+Worker, doğrulanmış metni Claude'a göndermeden önce SQLite Durable
+Object içinde bir aylık rezervasyon ve dakikalık istek hakkı alır.
+Eksik ayar veya depolama hatası durumunda Claude çağrısı yapmaz.
+Ayarlar: `MASAL_MAX_PER_MINUTE`, `MASAL_MONTHLY_RESERVE_MICROS` ve
+`MASAL_PER_TURN_RESERVE_MICROS`. Model ve fiyat kararı verilmeden bu
+değerler doldurulmamalı. İptal veya belirsiz ağ hatası krediyi otomatik
+iade etmez. Dakika sınırı sabit UTC dakikasına göre işler. Bir MASAL
+hesabındaki tüm önizleme talepleri aynı defteri paylaşır.
+
+Bu defter gerçek fatura garantisi değildir. Claude token sayımı
+tahminidir; gerçek aylık harcama sınırı için özel Claude workspace
+üzerinde [sağlayıcı harcama sınırı](https://platform.claude.com/docs/en/manage-claude/workspaces)
+ayrıca yapılandırılıp doğrulanmalıdır. Cloudflare Workers Free,
+[SQLite Durable Object'i](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+destekler ve ücretsiz sınır aşılırsa ilgili işlemler hata verir.
+Bu değişiklikle hesap, kota ve dağıtım ayarı yapılmadı.

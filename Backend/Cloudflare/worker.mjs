@@ -1,3 +1,5 @@
+import { configForRelay } from "./relayQuota.mjs";
+
 const BODY_LIMIT = 16_384;
 const MAX_TEXT = 1_600;
 const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
@@ -54,6 +56,17 @@ export async function serve(request, env, provider = fetch) {
   let text;
   try { text = await readText(request); }
   catch { return reject(400, "invalid_text"); }
+  if (request.signal.aborted) return reject(408, "request_cancelled");
+  try {
+    const quota = env.MASAL_RELAY_QUOTA.getByName("masal-claude-workspace");
+    const reserved = await quota.reserve(configForRelay(env));
+    if (reserved === "rate" || reserved === "budget") return reject(429, "relay_" + reserved);
+    if (reserved !== "ok") return reject(503, "quota_unavailable");
+  } catch {
+    return reject(503, "quota_unavailable");
+  }
+  // No refunds on ambiguous network/provider failure; do not overspend on retries.
+  if (request.signal.aborted) return reject(408, "request_cancelled");
   let upstream;
   try {
     upstream = await provider(CLAUDE_URL, {

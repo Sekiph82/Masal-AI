@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { serve } from "./worker.mjs";
 const token = "x".repeat(40);
-const env = { MASAL_DEVICE_TOKEN: token, ANTHROPIC_API_KEY: "test-key", MASAL_CLAUDE_MODEL: "claude-test" };
-const req = (body, key = token) => new Request("https://masal.invalid/v2/reply", {
+const env = { MASAL_DEVICE_TOKEN: token, ANTHROPIC_API_KEY: "test-key", MASAL_CLAUDE_MODEL: "claude-test",
+  MASAL_MAX_PER_MINUTE: "4", MASAL_MONTHLY_RESERVE_MICROS: "5000", MASAL_PER_TURN_RESERVE_MICROS: "100",
+  MASAL_RELAY_QUOTA: { getByName: () => ({ reserve: async () => "ok" }) },
+};
+const req = (body, key = token, signal) => new Request("https://masal.invalid/v2/reply", {
   method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-  body: JSON.stringify(body),
+  body: JSON.stringify(body), signal,
 });
 test("only transcribed Turkish text is sent; response streams before it finishes", async () => {
   let emitter;
@@ -46,4 +49,26 @@ test("does not expose provider error bodies or retry", async () => {
   assert.equal(calls, 1);
   assert.equal(resp.status, 429);
   assert.deepEqual(await resp.json(), { error: "provider_unavailable" });
+});
+
+test("missing, exhausted, or failing quota never reaches Claude", async () => {
+  const fail = () => assert.fail("unexpected provider request");
+  for (const [override, status] of [
+    [{ MASAL_RELAY_QUOTA: undefined }, 503],
+    [{ MASAL_PER_TURN_RESERVE_MICROS: undefined }, 503],
+    [{ MASAL_RELAY_QUOTA: { getByName: () => ({ reserve: async () => "budget" }) } }, 429],
+    [{ MASAL_RELAY_QUOTA: { getByName: () => ({ reserve: async () => "rate" }) } }, 429],
+    [{ MASAL_RELAY_QUOTA: { getByName: () => ({ reserve: async () => { throw Error(); } }) } }, 503],
+  ]) {
+    assert.equal((await serve(req({ text: "tamam" }), { ...env, ...override }, fail)).status, status);
+  }
+});
+test("request cancelled during reservation never reaches Claude", async () => {
+  const controller = new AbortController();
+  const quota = { getByName: () => ({ reserve: async () => {
+    controller.abort(); return "ok";
+  } }) };
+  const out = await serve(req({ text: "tamam" }, token, controller.signal), { ...env, MASAL_RELAY_QUOTA: quota },
+    () => assert.fail("unexpected provider request"));
+  assert.equal(out.status, 408);
 });
