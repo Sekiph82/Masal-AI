@@ -251,8 +251,8 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
-- Depends: MAS-032, MAS-033, MAS-046
-- Work: Sert harcama ve hız sınırı, cümle bölücüyü gerçek TTS akışına bağlama, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
+- Depends: MAS-032, MAS-033, MAS-047
+- Work: Sert harcama ve hız sınırı, parçalı TTS ses kuyruğunu gerçek iPhone’da ölçme, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
 - Acceptance: Gerçek saatten yeni soru, uygun yeni ses ve video, doğru mimik, kesintide tekrar etmeme. Apple derleme/imza ve sağlayıcıyı canlı açma izinleri korunur.
 - Evidence: -
 
@@ -262,6 +262,13 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Work: MAS-034'ün DH_live ve Watch gerektirmeyen kısmını ayır. Birden fazla akış parçasında tamamlanan cümleyi gecikmeden kuyruklayacak saf Swift bileşen yaz. Türkçe kısaltma, sayı/sürüm, tırnak, uzun metin, son eksik cümle ve kesmede gecikmiş veri için sentetik test ekle.
 - Acceptance: Bitmemiş son parça veya iptalden sonra gelen metin ses kuyruğuna verilmez; başarılı bitişte kuyrukta kalan metin bir kez çıkabilir. Claude çağrısı, gerçek TTS akışı, avatar ve Watch teslimi bu göreve dahil değil.
 - Evidence: 2026-12-11 DONE: Swift 6.2.4 üzerinde yedi örnekte karakter akışı ve tüm iki parça sınırları, Türkçe kısaltma/sayı/alıntı, iptal, uzun cevap ve UTF-8 bütçesi geçti. TTS/Watch akışına henüz bağlı değil.
+
+#### MAS-047 — iPhone önizlemesinde Claude cümlelerini geldikçe seslendir
+- Status: DONE
+- Depends: MAS-032, MAS-035, MAS-036, MAS-046
+- Work: MAS-034'ün avatar gerektirmeyen kısmı. Son olaydan önce gelen tamamlanmış cümleleri Apple Türkçe sesine, yalnız hata olursa MOSS'a ver. En çok iki ses tamponu, tek hoparlör hattı ve nesil iptali. Eksik/hatayla biten son kısmı seslendirme.
+- Acceptance: Sahte SSE ile ilk cümle normal kapanıştan önce çıkar; yanlış ve eski çağrılar sırayı etkilemez. Bu görev iPhone/Watch canlı kabulü, DH_live veya üretim yayını değildir.
+- Evidence: 2026-12-11: Swift SSE ve kuyruk testleri, iOS kaynak sözdizimi, 29 arka uç ve 3 Worker testi geçti. Apple SDK derlemesi, gerçek ses oynatma ve Claude çağrısı yapılmadı.
 
 ### Sprint 5.2 — Ücretsiz iPhone ses katmanı
 
@@ -300,7 +307,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Depends: MAS-038
 - Work: Community License, atıf, kullanım eşiği, hazır avatar/model ZIP hakları ve ONNX Runtime/OpenCV/ncnn gibi ikililerin koşullarını ayrı kontrol et. Yalnız yerel deneme için sabit sürüm, kaynak listesi, boyut ve SHA256 bekle; ağsız kurulum planı hazırla. Cihaz deneyi için ana MASAL paketinden ayrı, yalnız örnek/sentetik içerik kullanan deney ve derleme sınırını netleştir.
 - Acceptance: İzole kullanım ve gerekiyorsa test derlemesi açıkça onaylı; ücret yok, hazır avatar hiçbir kişinin yerine geçmez, lisansı kanıtlanmamış parça kullanılmaz, açık repoya SDK/ağırlık/kişisel medya konulmaz. Uzaktan indirme, izin değiştirme ve normal sürüm paketleme onaylanmış sayılmaz.
-- Evidence: Kaynak okuması dışında Duix kullanımı, kopyası ve cihaz derlemesi yok.
+- Evidence: 2026-12-11: Sahip Duix’i şimdilik bekletmeyi ve ilk sürümü Duix’siz değerlendirmeyi seçti. SDK eklenmez ve test uygulaması derlenmez. Yalnızca sahip yeniden isterse ele alınır; MAS-034 bunu beklemez.
 
 #### MAS-040 — Duix bağımlılığı olmadan ortak PCM, kare ve iptal sözleşmesini hazırla
 - Status: DONE

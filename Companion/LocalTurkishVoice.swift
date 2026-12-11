@@ -109,7 +109,9 @@ import WhisperKit
         return MasalWAV.encode(pcm[...])
     }
 
-    func reply(to wav: Data, endpoint: URL, credential: String) async throws -> MasalVoiceReply {
+    func streamReply(to wav: Data, endpoint: URL, credential: String, revision: UInt64,
+                     onAudio: @MainActor (Data, String) async throws -> Void) async throws {
+        try Task.checkCancellation()
         let text = try await local.transcribe(wav)
         var request = URLRequest(url: endpoint.appendingPathComponent("v2").appendingPathComponent("reply"))
         request.httpMethod = "POST"
@@ -117,50 +119,30 @@ import WhisperKit
         request.setValue("Bearer " + credential, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["text": text])
-        let session = URLSession(configuration: .ephemeral, delegate: MasalPreviewNoRedirect(), delegateQueue: nil)
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = 60
+        let session = URLSession(configuration: config, delegate: MasalPreviewNoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(for: request)
         guard let response = response as? HTTPURLResponse, response.statusCode == 200,
               response.mimeType == "text/event-stream" else { throw Failure.badResponse }
 
-        var answer = ""
-        var complete = false
+        var parser = MasalProgressiveReply(revision: revision)
+        var total = 0
         for try await line in bytes.lines {
             try Task.checkCancellation()
-            guard line.hasPrefix("data: "), line.utf8.count < 16_384,
-                  let parsed = try? JSONDecoder().decode(Event.self, from: Data(line.dropFirst(6).utf8)) else { continue }
-            if parsed.type == "error" { throw Failure.badResponse }
-            if parsed.type == "message_stop" { complete = true; break }
-            if parsed.type == "content_block_delta", parsed.delta?.type == "text_delta" {
-                answer += parsed.delta?.text ?? ""
-                guard answer.utf8.count <= 8_000 else { throw Failure.badResponse }
+            for part in try parser.accept(line: line) {
+                try Task.checkCancellation()
+                let wav = try await renderSpeech(part)
+                try Task.checkCancellation()
+                total += wav.count - 44 // Both renderers use the canonical 44-byte WAV header.
+                guard total <= 45 * 16_000 * 2 else { throw Failure.invalidAudio }
+                try await onAudio(wav, parser.expression)
             }
+            if parser.completed { break }
         }
-        guard complete else { throw Failure.badResponse }
-        let parsed = Self.message(answer)
-        guard !parsed.text.isEmpty else { throw Failure.empty }
-        let speech = try await renderSpeech(parsed.text)
-        // First wiring only: audio + expression. No fabricated lip timing or video.
-        return MasalVoiceReply(text: parsed.text, expression: parsed.expression,
-            audioWav: speech.base64EncodedString(), visemes: [], action: nil)
-    }
-
-    private struct Event: Decodable {
-        struct Delta: Decodable { let type: String; let text: String? }
-        let type: String
-        let delta: Delta?
-    }
-
-    private static func message(_ raw: String) -> (text: String, expression: String) {
-        let lines = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(
-            separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        guard let header = lines.first, header.hasPrefix("MIMIK:") else {
-            return (raw.trimmingCharacters(in: .whitespacesAndNewlines), "neutral")
-        }
-        let label = header.dropFirst(6).trimmingCharacters(in: .whitespacesAndNewlines)
-        let map = ["neşeli": "joy", "empatik": "concern", "ciddi": "serious", "şaşkın": "surprise"]
-        let text = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        return (text, map[label] ?? "neutral")
+        try parser.requireCompletion()
+        guard total > 0 else { throw Failure.empty }
     }
 
     private struct PCMChunk: Sendable { let rate: Double; let samples: [Float] }

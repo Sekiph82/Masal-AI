@@ -169,6 +169,7 @@ enum MasalWAV {
     private var playback: AVAudioPlayerNode?
     private var playbackFormat: AVAudioFormat?
     private var ownsSession = false
+    private var queued = MasalQueuedAudio()
 
     var isPlaying: Bool { playback?.isPlaying ?? false }
     var elapsed: Double? {
@@ -222,17 +223,53 @@ enum MasalWAV {
     func play(_ bytes: Data, finished: @escaping @MainActor () -> Void) throws {
         guard let playback, let playbackFormat, engine?.isRunning == true else { throw Failure.playbackUnavailable }
         let buffer = try MasalWAV.decode(bytes, output: playbackFormat)
-        playback.stop()
+        stopSpeech()
         playback.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { _ in
             DispatchQueue.main.async { finished() }
         }
         playback.play()
     }
 
-    func stopSpeech() { playback?.stop() }
+    func beginQueuedReply() -> UUID {
+        stopSpeech()
+        return queued.begin()
+    }
+
+    func enqueueQueued(_ bytes: Data, id: UUID) async throws {
+        try await waitForQueue(id: id, until: { $0.hasCapacity })
+        guard let playback, let playbackFormat, engine?.isRunning == true else { throw Failure.playbackUnavailable }
+        let buffer = try MasalWAV.decode(bytes, output: playbackFormat)
+        guard let token = queued.reserve(id) else { throw CancellationError() }
+        playback.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            DispatchQueue.main.async { self?.queued.complete(token) }
+        }
+        if !playback.isPlaying { playback.play() }
+    }
+
+    func drainQueued(id: UUID) async throws {
+        try await waitForQueue(id: id, until: { $0.isEmpty })
+        stopSpeech()
+    }
+
+    private func waitForQueue(id: UUID, until ready: (MasalQueuedAudio) -> Bool) async throws {
+        let clock = ContinuousClock()
+        let cutoff = clock.now.advanced(by: .seconds(50))
+        while true {
+            try Task.checkCancellation()
+            guard queued.epoch == id else { throw CancellationError() }
+            guard engine?.isRunning == true, clock.now < cutoff else { throw Failure.playbackUnavailable }
+            if ready(queued) { return }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
+    func stopSpeech() {
+        queued.reset()
+        playback?.stop()
+    }
 
     func stop() {
-        playback?.stop()
+        stopSpeech()
         if let engine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()

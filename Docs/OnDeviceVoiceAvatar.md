@@ -13,7 +13,7 @@ Tek ücretli seçenek Claude Messages API; Cloudflare Free kullanılır, ses ve 
 ## Silero ve MOSS: iPhone ses önizlemesi
 
 - Yalnız `--masal-cloud-preview` akışında devreye girer. WhisperKit metne çevirir, Cloudflare'a yine yalnızca metin gider. Apple Watch model yüklemez; Android ve eski Windows akışı değişmez.
-- Önce Apple `tr-TR` sesi denenir. Apple ses üretimi başarısız olursa hazır MOSS yedeği devreye girer. İptal yedeği tetiklemez. MOSS 48 kHz stereo üretir; MASAL ses çıkışına 16 kHz mono WAV verir. Parçalar üretilse de önizleme hâlâ yanıtı bir defada oynatır; canlı Watch akışı MAS-034 kapsamındadır.
+- Önce Apple `tr-TR` sesi denenir. Apple ses üretimi başarısız olursa hazır MOSS yedeği devreye girer. İptal yedeği tetiklemez. MOSS 48 kHz stereo üretir; MASAL ses çıkışına 16 kHz mono WAV verir. MAS-047, iPhone önizlemesinde gelen tam cümleleri sırayla oynatma yolunu bağlar; canlı Watch akışı MAS-034 kapsamındadır.
 - Silero 256 ms pencereyle çalışır; bu pencere gerçek araya girme gecikmesi değildir. Mevcut yankı azaltma açık kalır. Model yüklenemezse, geçersiz olasılık verirse veya bekleyen veri bir saniyeyi aşarsa enerji algılamasına dönülür. Eşik ve gecikme cihazda ölçülecek; başa 250 ms tampon bırakılır.
 - Bu deneme dalının iPhone deployment target'ı MOSS nedeniyle iOS 18.0; watchOS hedefi 10.0 olarak kalır. SPM ve Core ML doğrulaması için Xcode 26/macOS gerekir. Bu değişiklik paketleme onayı değildir.
 - Modeller depoya eklenmez. Yalnızca test kurulumunda aşağıdaki salt model varlıklarını sabit sürümden indir. Kişisel ses veya yüz bu servislerle paylaşılmaz. Xcode şema argümanlarına kendi uygulama alanında erişilebilir mutlak yolları ver. Paketleme kararı sonrası aynı varlıklar ana bundle'a sırasıyla `silero-vad.mlmodelc` ve `MossNano` dizini olarak alınabilir.
@@ -30,4 +30,11 @@ hf download aufklarer/MOSS-TTS-Nano-100M-CoreML --revision fdef5dc64de5b68b126d6
 
 `Shared/MasalSpeechSegments.swift` cümlelerin model akışında farklı paketlere bölünmesine dayanır. Cümle noktalamasını, Türkçe kısaltmaları, sayıları ve alıntıları korur, uzun metni sözcük sınırından böler. Denetim başlığını (`MIMIK:`) ayırmak çağıranın işidir. Tamamlanma olayı alınırsa son metin bir defa okunabilir; ağ hatasında, kesmede veya yeni nesilde kalan tampon atılır.
 
-`bash Tools/check_speech_segments.sh` yerel Swift testidir. Bu parça henüz `MasalCloudVoicePreview` ses oynatıcısına bağlı değil; ilk cümleyi kullanıcıya erken duyurma ve saat aktarımı MAS-034'te kalır.
+`bash Tools/check_speech_segments.sh` yerel Swift testidir. Bu parça MAS-047 ile iPhone ses önizlemesine bağlandı. İlk cümlenin gerçek cihazda ne zaman duyulduğu ve saat aktarımı MAS-034'te kalır.
+
+
+## Parçalı iPhone ses çıkışı (MAS-047)
+
+Deneme kipinde Claude SSE olayı tamamlanmış bir cümle verince yerel TTS çalışır; bütün yanıtı bitirme olayı beklenmez. Apple Türkçe birincil, MOSS yerel yedek. Tek oynatıcıda en çok iki tampon planlanır. Konuşmaya girince bekleyen nesil iptal edilir, eski sistem callback'leri yeni yanıta dokunmaz. Eksik bağlantı veya sağlayıcı hatasında kayıp son parça okunmaz; token sınırında yarım cümle atılır. Bu değişiklik dudak hareketi, Watch aktarımı, sağlayıcının canlı yayını veya cihaz kabulü değildir. Duix ilk sürüme dahil değil.
+
+`bash Tools/check_progressive_reply.sh` ile sentetik Claude olayları ve ses kuyruğu sayaçları derlenip test edilir. Ağ, gerçek TTS ve gerçek cihaz bu testin kapsamı dışındadır.

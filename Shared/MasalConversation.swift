@@ -139,12 +139,25 @@ import WatchKit
                 let reply: MasalVoiceReply
                 if let wav {
                     #if os(iOS)
-                    if let preview = self?.cloudPreview {
-                        reply = try await preview.reply(to: wav, endpoint: transport.endpoint,
-                                                        credential: transport.credential)
-                    } else {
-                        reply = try await transport.turn(wav: wav, generation: ticket)
+                    if let self, let preview = self.cloudPreview {
+                        guard self.active, self.generation.owns(ticket) else { return }
+                        let id = self.audio.beginQueuedReply()
+                        try await preview.streamReply(to: wav, endpoint: transport.endpoint,
+                                                      credential: transport.credential, revision: ticket) { [weak self] bytes, label in
+                            guard let self, self.active, self.generation.owns(ticket) else { throw CancellationError() }
+                            try await self.audio.enqueueQueued(bytes, id: id)
+                            try Task.checkCancellation()
+                            guard self.active, self.generation.owns(ticket) else { throw CancellationError() }
+                            self.expression = label
+                            self.changePhase(.speaking)
+                        }
+                        try await self.audio.drainQueued(id: id)
+                        guard !Task.isCancelled, self.active, self.generation.owns(ticket) else { return }
+                        self.audioRelease = Date().addingTimeInterval(0.15)
+                        self.changePhase(.listening)
+                        return
                     }
+                    reply = try await transport.turn(wav: wav, generation: ticket)
                     #else
                     reply = try await transport.turn(wav: wav, generation: ticket)
                     #endif
@@ -155,6 +168,7 @@ import WatchKit
                 self.consume(reply, ticket: ticket, allowDeviceAction: wav != nil)
             } catch {
                 guard !Task.isCancelled, let self, self.active, self.generation.owns(ticket) else { return }
+                self.invalidateSpeech()
                 self.fail("MASAL yanıtına ulaşılamadı. Bir daha konuşabilirsin.", stop: false)
             }
         }
