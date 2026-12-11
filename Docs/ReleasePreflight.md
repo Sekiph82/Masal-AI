@@ -14,3 +14,4 @@
 - **Gizli ayarlar (değerleri sahip girer):** `TEAMID`, `FASTLANE_KEY_ID`, `FASTLANE_ISSUER_ID`, `FASTLANE_KEY`, `MATCH_PASSWORD` (Loop-Personal ile aynı), `MATCH_GIT_URL` (Loop-Personal depo adresi), `MATCH_GIT_TOKEN` (yalnız Loop-Personal için Contents okuma/yazma yetkili ince ayarlı jeton).
 - **Android:** `android-build.yml` debug imzalı APK; SHA-256 ve commit iş özetine yazılır. Yayın anahtarı yok.
 - Kurulum sahipçe yapılır ve ayrıca onaylanır; Ad Hoc paket yalnız profilde kayıtlı iPhone/Watch'a kurulur.
+- iPhone kurulumu: `Tools/Masal_Yukle.bat` (Loop_Yukle ile aynı yol: Apple Devices + WSL köprüsü + `ideviceinstaller`, imza değişmez; `xtool` yeniden imzaladığı için kullanılmaz). IPA'nın SHA-256'sı ekteki `verify.txt` ile karşılaştırılır, `EVET` yazılmadan yüklenmez, cihaz kimliği dosyaya yazılmaz. Watch uygulaması iPhone'daki Watch uygulamasından kurulur.
