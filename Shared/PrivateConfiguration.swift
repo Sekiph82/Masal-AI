@@ -75,6 +75,7 @@ private enum MasalKeychain {
     @Published private(set) var configuration: MasalPrivateConfiguration?
     @Published private(set) var syncMessage = ""
     private var pending: [String: Any]?
+    private let mediaBench = MasalWatchBench()
     private let watchingKey = "masal.configuration.v1"
     private let clearKey = "masal.clear.v1"
     private let revisionKey = "masal.revision.v1"
@@ -87,6 +88,30 @@ private enum MasalKeychain {
             bridge.delegate = self
             bridge.activate()
         }
+    }
+
+    func setMediaBenchForeground(_ active: Bool) {
+        mediaBench.setForeground(active)
+    }
+
+    // The Apple delegate's reply may be executed asynchronously; carry only
+    // immutable bytes and the one-shot callback into the actor.
+    private struct BenchReply: @unchecked Sendable { let send: (Data) -> Void }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data,
+                             replyHandler: @escaping (Data) -> Void) {
+        let reply = BenchReply(send: replyHandler)
+        Task { @MainActor [weak self] in
+            reply.send(self?.mediaBench.receive(messageData) ?? MasalWatchBenchWire.negative)
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
+        Task { @MainActor [weak self] in _ = self?.mediaBench.receive(messageData) }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor [weak self] in self?.mediaBench.sessionChanged() }
     }
 
     @discardableResult func save(_ value: MasalPrivateConfiguration, shareWithWatch: Bool) -> Bool {
@@ -158,6 +183,7 @@ private enum MasalKeychain {
         Task { @MainActor [weak self] in
             self?.receive(data, clear: clear, revision: revision)
             self?.flushToWatch()
+            self?.mediaBench.sessionChanged()
         }
     }
 

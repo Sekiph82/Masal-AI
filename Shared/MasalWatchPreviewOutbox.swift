@@ -5,7 +5,7 @@ import Foundation
 struct MasalWatchPreviewOutbox {
     typealias Envelope = MasalWatchPreviewInbox.Envelope
 
-    struct Ticket: Equatable {
+    struct Ticket: Equatable, Sendable {
         let id: UUID
         let session: UUID
         let revision: UInt64
@@ -72,6 +72,12 @@ struct MasalWatchPreviewOutbox {
         }
         self.flight = nil
         if flight.kind == .finish { phase = .finished }
+        return true
+    }
+
+    mutating func expire(_ ticket: Ticket, now: Duration) -> Bool {
+        guard let flight, flight.ticket == ticket, now - flight.sent >= timeout else { return false }
+        fail()
         return true
     }
 

@@ -113,15 +113,19 @@ import ContactsUI
             MasalSetupView(store: store)
         }
         .onAppear {
+            store.setMediaBenchForeground(scenePhase == .active)
             #if os(iOS)
+            if MasalWatchBench.enabled { return }
             if store.configuration == nil { showSettings() }
             else { startIfReady() }
             #endif
         }
+        .onDisappear { store.setMediaBenchForeground(false) }
         .onChange(of: model.phase) { _, phase in
             if phase == .listening { idleOrder = Self.makeIdleOrder() }
         }
         .onChange(of: scenePhase) { _, phase in
+            store.setMediaBenchForeground(phase == .active)
             if phase == .background {
                 suspended = false
                 #if os(watchOS)
@@ -220,7 +224,8 @@ import ContactsUI
     }
 
     private func startIfReady() {
-        guard !configure, !suspended, scenePhase == .active, let config = store.configuration else { return }
+        guard !MasalWatchBench.enabled, !configure, !suspended, scenePhase == .active,
+              let config = store.configuration else { return }
         #if os(watchOS)
         guard tapStarted else { return }
         #endif
