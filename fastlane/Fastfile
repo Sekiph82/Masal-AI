@@ -1,11 +1,9 @@
-# MASAL Ad Hoc test package (MAS-024). Same paid Apple team and match storage as Loop-Personal.
+# MASAL Ad Hoc test package (MAS-024): App ID registration only; signing is Xcode automatic signing in ios-adhoc.yml.
 # Owner approval: MAS-023 (2026-12-11). Ad Hoc only: no TestFlight, no App Store upload, no device install.
 default_platform(:ios)
 
 IOS_ID = "app.masal.ios.prototype".freeze
 WATCH_ID = "app.masal.ios.prototype.watchkitapp".freeze
-# bundle id => Xcode target
-TARGETS = { IOS_ID => "MasalInstaller", WATCH_ID => "Masal" }.freeze
 
 def masal_api_key
   app_store_connect_api_key(
@@ -31,42 +29,4 @@ platform :ios do
     end
   end
 
-  desc "Build Ad Hoc Masal.ipa (iPhone + embedded Apple Watch) for registered devices"
-  lane :build_masal_adhoc do
-    setup_ci if ENV["CI"]
-    ws = ENV.fetch("GITHUB_WORKSPACE")
-    project = "#{ws}/Masal.xcodeproj"
-    update_project_team(path: project, teamid: ENV.fetch("TEAMID"))
-    masal_api_key
-
-    # Encrypted certificates/profiles on the `match-adhoc` branch of the owner's private match repo
-    # (shared with Loop-Personal, so the existing distribution certificate is reused). Never revokes.
-    match(
-      type: "adhoc",
-      readonly: false,
-      force_for_new_devices: true,
-      git_url: ENV.fetch("MATCH_GIT_URL"),
-      git_branch: "match-adhoc",
-      git_basic_authorization: Base64.strict_encode64("x-access-token:#{ENV.fetch('MATCH_GIT_TOKEN')}"),
-      app_identifier: TARGETS.keys
-    )
-    mapping = Actions.lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
-    TARGETS.each do |id, target|
-      update_code_signing_settings(path: project, use_automatic_signing: false, team_id: ENV.fetch("TEAMID"),
-                                   profile_name: mapping[id], code_sign_identity: "iPhone Distribution",
-                                   targets: [target])
-    end
-
-    gym(
-      project: project,
-      scheme: "MasalInstaller",
-      configuration: "Release",
-      export_method: "ad-hoc",
-      export_options: { provisioningProfiles: mapping },
-      destination: "generic/platform=iOS",
-      output_directory: "#{ws}/artifacts",
-      output_name: "Masal.ipa",
-      buildlog_path: "#{ws}/buildlog"
-    )
-  end
 end

@@ -1,5 +1,6 @@
 name: iPhone + Watch Ad Hoc test package
-# Owner-approved (MAS-023, 2026-12-11). Manual only. Ad Hoc signed IPA for the owner's registered devices,
+# Owner-approved (MAS-023, 2026-12-11). Manual only, owner only. Ad Hoc IPA for the owner's registered
+# devices, signed by Xcode automatic signing with the owner's App Store Connect API key (Admin role),
 # delivered only as a 3-day Actions artifact. No TestFlight, no App Store upload, no device install.
 run-name: Masal Ad Hoc - ${{ inputs.mode }}
 on:
@@ -22,9 +23,6 @@ env:
   FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
   FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
   FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
-  MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-  MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
-  MATCH_GIT_TOKEN: ${{ secrets.MATCH_GIT_TOKEN }}
 jobs:
   identifiers:
     if: github.actor == github.repository_owner && inputs.mode == 'identifiers'
@@ -49,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for n in TEAMID FASTLANE_KEY_ID FASTLANE_ISSUER_ID FASTLANE_KEY MATCH_PASSWORD MATCH_GIT_URL MATCH_GIT_TOKEN; do
+          for n in TEAMID FASTLANE_KEY_ID FASTLANE_ISSUER_ID FASTLANE_KEY; do
             test -n "${!n}" || { echo "::error::missing secret $n"; exit 1; }
           done
       - name: Swift source checks
@@ -65,15 +63,24 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/masal-assets"
           "$RUNNER_TEMP/masal-assets/bin/python" -m pip install 'numpy<3' 'pillow<14' 'scipy<2'
           "$RUNNER_TEMP/masal-assets/bin/python" Shared/prepare_apple_assets.py
-      - name: Install fastlane
-        run: bundle install
-      - name: Hide device tables in match output
+      - name: Archive and export signed Ad Hoc IPA
         shell: bash
         run: |
-          p="$(bundle exec ruby -e 'puts Gem::Specification.find_by_name("fastlane").gem_dir')/match/lib/match/table_printer.rb"
-          [ -f "$p" ] && sed -i "" "/puts(Terminal::Table.new(params))/d" "$p" || true
-      - name: Build signed Ad Hoc IPA
-        run: bundle exec fastlane ios build_masal_adhoc
+          set -euo pipefail
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$FASTLANE_KEY" > "$key")
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+                -authenticationKeyID "$FASTLANE_KEY_ID" -authenticationKeyIssuerID "$FASTLANE_ISSUER_ID")
+          xcodebuild -project Masal.xcodeproj -scheme MasalInstaller -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Masal.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAMID" CODE_SIGN_STYLE=Automatic "${auth[@]}" archive | tail -40
+          /usr/libexec/PlistBuddy -c "Add :method string release-testing" \
+            -c "Add :teamID string $TEAMID" -c "Add :signingStyle string automatic" "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Masal.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}" | tail -20
+          mkdir -p artifacts
+          mv "$RUNNER_TEMP"/export/*.ipa artifacts/Masal.ipa
       - name: Verify signature, profiles, HealthKit and media
         shell: bash
         run: |
