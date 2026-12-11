@@ -27,7 +27,8 @@ $env:PYTHONIOENCODING = "utf-8"
 # pip install edge-tts (voice venv). Kapatmak icin: $env:MASAL_VOICE = "espeak"
 # Yuz: yerel DH_live Mini (_yerel\dh_live; repoya girmez). Yoksa telefonlar kendi dudak animasyonunu kullanir.
 $dh = Join-Path $PSScriptRoot "..\_yerel\dh_live"
-if (Test-Path (Join-Path $dh "work\listening\assets\combined_data.json.gz")) {
+# Yuzu kapatmak icin: $env:MASAL_FACE = "off"
+if ($env:MASAL_FACE -ne "off" -and (Test-Path (Join-Path $dh "work\listening\assets\combined_data.json.gz"))) {
     $env:MASAL_DH_PYTHON = Join-Path $dh "venv\Scripts\python.exe"
     $env:MASAL_DH_UPSTREAM = Join-Path $dh "upstream"
     $env:MASAL_DH_AVATAR = Join-Path $dh "work\listening\assets"

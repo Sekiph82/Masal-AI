@@ -395,6 +395,18 @@ class DHLiveFace:
 
 
 WATCH_FACE_FPS = 12.5
+STAGES = threading.local()
+
+
+def timed(name, call, *args):
+    """Run one pipeline stage and note its seconds for the content-free access log."""
+    started = time.monotonic()
+    try:
+        return call(*args)
+    finally:
+        log = getattr(STAGES, "log", None)
+        if log is not None:
+            log.append(f"{name} {time.monotonic() - started:.1f}")
 
 
 def face_frames(mp4: bytes) -> list[str] | None:
@@ -563,7 +575,7 @@ class Avatar:
         if self.face and hasattr(self.synthesize, "speak"):
             # Render the face while the same audio is aligned for the fallback lip cues.
             try:
-                raw = self.synthesize.speak(text)
+                raw = timed("tts", self.synthesize.speak, text)
             except Exception:
                 raw = None
             if raw is not None:
@@ -571,17 +583,19 @@ class Avatar:
                 worker = threading.Thread(target=lambda: result.update(video=self.face(raw)), daemon=True)
                 worker.start()
                 try:
-                    cues = self.synthesize.align(raw, text)
+                    cues = timed("align", self.synthesize.align, raw, text)
                 except Exception as e:
                     raise ProviderError("lip alignment unavailable") from e
+                waited = time.monotonic()
                 worker.join()
+                STAGES.log.append(f"face+{time.monotonic() - waited:.1f}") if getattr(STAGES, "log", None) is not None else None
                 video = result.get("video")
             else:
                 raw, cues = self.synthesize(text)  # offline fallback voice
                 video = self.face(raw)
         else:
-            raw, cues = self.synthesize(text)
-            video = self.face(raw) if self.face else None
+            raw, cues = timed("voice", self.synthesize, text)
+            video = timed("face", self.face, raw) if self.face else None
         return {"text": text, "expression": expression, "audio_wav": base64.b64encode(raw).decode("ascii"),
                 "visemes": cues, "action": action,
                 # Silent 25 FPS talking-face MP4; show frame floor(audio_seconds * 25) while the audio plays.
@@ -620,7 +634,7 @@ class Avatar:
                 while len(self.generations)>96:
                     self.generations.popitem(last=False)
         try:
-            utterance = self.recognize(audio)
+            utterance = timed("stt", self.recognize, audio)
         except (RuntimeError, ValueError, OSError) as e:
             raise ProviderError("speech recognition unavailable") from e
         if not utterance or not current():
@@ -766,7 +780,7 @@ class Avatar:
         with self.lock:
             stamp, chat = self.sessions.get(sid, (0, []))
             history = list(chat) if time.monotonic() - stamp < 1800 else []
-        reply = self.answer(utterance, history)
+        reply = timed("claude", self.answer, utterance, history)
         if not current():
             return blank
         voice = self._voice(reply["text"], reply["expression"])
@@ -795,7 +809,9 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
             peer = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()[:40]
             agent = self.headers.get("User-Agent", "")
             kind = "android" if "Dalvik" in agent or "Android" in agent else "apple" if "CFNetwork" in agent or "Darwin" in agent else "?"
-            print(f"{datetime.now():%H:%M:%S} {peer} {kind} {self.path[:20]} {status} {took:.1f}s {detail}".rstrip(), flush=True)
+            stages = " ".join(getattr(STAGES, "log", None) or [])
+            STAGES.log = None
+            print(f"{datetime.now():%H:%M:%S} {peer} {kind} {self.path[:20]} {status} {took:.1f}s {stages} {detail}".rstrip(), flush=True)
 
         def send_json(self, status, obj):
             self.note(status, getattr(self, "detail", ""))
@@ -829,6 +845,7 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
                 if not 2 <= n <= MAX_BODY:
                     raise InputError("invalid body size")
                 body = json.loads(self.rfile.read(n))
+                STAGES.log = []
                 if not isinstance(body, dict):
                     raise InputError("object required")
                 result = avatar.opening() if self.path.endswith("/opening") else avatar.turn(
