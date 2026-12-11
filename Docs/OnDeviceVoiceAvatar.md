@@ -38,3 +38,9 @@ hf download aufklarer/MOSS-TTS-Nano-100M-CoreML --revision fdef5dc64de5b68b126d6
 Deneme kipinde Claude SSE olayı tamamlanmış bir cümle verince yerel TTS çalışır; bütün yanıtı bitirme olayı beklenmez. Apple Türkçe birincil, MOSS yerel yedek. Tek oynatıcıda en çok iki tampon planlanır. Konuşmaya girince bekleyen nesil iptal edilir, eski sistem callback'leri yeni yanıta dokunmaz. Eksik bağlantı veya sağlayıcı hatasında kayıp son parça okunmaz; token sınırında yarım cümle atılır. Bu değişiklik dudak hareketi, Watch aktarımı, sağlayıcının canlı yayını veya cihaz kabulü değildir. Duix ilk sürüme dahil değil.
 
 `bash Tools/check_progressive_reply.sh` ile sentetik Claude olayları ve ses kuyruğu sayaçları derlenip test edilir. Ağ, gerçek TTS ve gerçek cihaz bu testin kapsamı dışındadır.
+
+## DH_live Mini: nötr görüntünün çevrimdışı hazırlanması
+
+2026-12-11: Resmî [DH_live checkpoint açıklamasından](https://github.com/kleinlee/DH_live/blob/4467e97cd97194c2c54762043cf121c6d313db12/README_en.md#checkpoint) bağlı arşivdeki SCRFD, face landmarker, DINet Mini ve LSTM modelleri yerelde alındı. Hazırlık aracı çalıştırmadan önce kaynak kodu sürümünü ve üç hazırlık dosyasının SHA-256 değerini karşılaştırır. Bunlar bu indirmede sabitlenen değerlerdir, geliştirici imzası değildir. Dış ağırlık yükleme PyTorch'un tensor-only kipindedir; model dosyaları ve çıktı GitHub'a yüklenmez.
+
+CPU denemesi için Python 3.12, PyTorch 2.8 CPU, OpenCV, tqdm, scikit-learn, kaldi-native-fbank, PyGLM ve FFmpeg kullanıldı. Upstream kaynak dosyaları değiştirilmeden Windows'a özgü FFmpeg bayrağı Linux'ta etkisizleştirildi. Onaylı `listening.mp4` klibinden yerelde 336×336, 25 FPS bir paket üretildi: 154 sessiz video karesi, 77 poz kaydı. Orijinal 30 FPS klip değişmedi. Bu paket ağız hareketi üretmeye girdi sağlar; **Türkçe sesle konuşan video veya Watch testi değildir.**

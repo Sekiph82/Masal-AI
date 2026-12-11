@@ -247,7 +247,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Depends: -
 - Work: Onaylı kısa klipleri önce nötrde, sonra diğer ruh hallerinde yerel avatar verisine çevir. MiniMates, ücretsiz bulut GPU veya yeni açık medya yok.
 - Acceptance: Aynı Türkçe sesle B/P/M kapanışı, açık A, gözlük, tel ve mimik kontrolü. Üretilen kişisel medya depoya eklenmez.
-- Evidence: 4 konuşma adayının hash, çözünürlük, FPS ve ses kontrolü geçti; 12 varlık bütünü aynı. Gerçek dönüşüm için doğrulanmış DH_live checkpoint'leri yok.
+- Evidence: 2026-12-11: Resmî arşivdeki dört model indirildi; üç hazırlık ağırlığı SHA-256 ile sabitlendi. Onaylı nötr klipten CPU ile 336×336, 25 FPS, 154 video karesi ve 77 eşleşen poz kaydı hazırlandı. Orijinal klip değişmedi. Açılma koşulu: güvenli yerel görüntüleyici/renderer ile aynı Türkçe sesin gerçek dudak hareketini üretip B/P/M, açık A, gözlük ve teli gözle doğrulamak. Hazırlanan paket konuşan video değildir.
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
