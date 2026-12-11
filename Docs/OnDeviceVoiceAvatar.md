@@ -105,3 +105,27 @@ ayrıca yapılandırılıp doğrulanmalıdır. Cloudflare Workers Free,
 [SQLite Durable Object'i](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 destekler ve ücretsiz sınır aşılırsa ilgili işlemler hata verir.
 Bu değişiklikle hesap, kota ve dağıtım ayarı yapılmadı.
+
+### Apple konuşma işaretleri: gerçek sesle aynı saat
+
+Apple, [ses ve işaret callback'lerini](https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer/write(_:tobuffercallback:tomarkercallback:))
+ve işaret için [tampon içi bayt ofsetini](https://developer.apple.com/documentation/avfaudio/avspeechsynthesismarker/bytesampleoffset)
+belgeliyor. Bu, seçili iPhone Türkçe sesinin güvenilir B/P/M işaretleri
+verdiğini veya iki callback'in tampon ilişkisinin kendiliğinden açık
+olduğunu göstermez. Yerel adaptör yalnız doğrulanmış tampon eşleşmesini
+16 kHz'e dönüştürür. Gerçek sesle doğrulanmadan devreye girmez.
+eSpeak zaman verileri Apple sesi için kullanılmaz.
+
+Yetkili donanım kabulünde, saat şarjda değilken ve uygulama ön plandayken,
+eşleşmiş iPhone kilitli, laptop kapalı ve kulaklık bağlı değilken önce
+kişisel veri içermeyen ses/karelerle saatin gerçek hoparlörünü, ilk ses
+ve kareyi, iptali ve eski yanıtın dönmemesini ölç. WatchConnectivity
+ile iPhone'un uyanması, kesintisiz medya aktarımını kanıtlamaz. Aktarım
+ve mimik/diş teli kabulünü ayrı kaydet.
+
+Claude önizlemesinin canlı kurulumu öncesi Console'da gerçek kuruluş,
+promosyon kredisi, bitiş/yenileme tarihi ve satın alınmış kredi,
+otomatik yükleme veya faturalandırmaya geçiş olasılığı doğrulanmalı.
+[Abonelik kredileri](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)
+faturalama döngüsüne bağlı olabilir; yerel UTC aylık rezervasyonu bunun
+yerine geçmez. Hesap veya ödeme ayarına dokunulmadı.

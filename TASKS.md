@@ -298,6 +298,20 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Bütçe/hız kapısı güvenli biçimde kapalı kalır; reddedilen veya ölçülemeyen istek sağlayıcıya ulaşmaz. Sınırlar değiştirilmeden önce mevcut fiyat ve ücretsiz çalışma koşulları resmî kaynakla doğrulanır; sahte rezervasyon tek başına canlı sert sınır diye raporlanmaz.
 - Evidence: 2026-12-11 DONE: Sabit dakika ve UTC ay için atomik SQLite rezervasyonu; geçersiz/eksik ayar, limit, kesinti ve iptalde Claude çağrısı yok. Altı yerel Node/SQLite ve sahte sağlayıcı testi geçti. Cloudflare veya Claude üzerinde ayar/harcama/çağrı yok; gerçek harcama sınırı ayrı workspace ayarıyla doğrulanmalı.
 
+#### MAS-055 — Apple ses işaretini ortak zaman çizelgesine çevirmek için kaynak hazırla
+- Status: DONE
+- Depends: MAS-040, MAS-051
+- Work: Apple ses sentezinin fonem işaretini yalnız hangi PCM tamponuna ait olduğu doğrulanırsa 16 kHz saatine çevir. Bayt hizası, kaynak formatı ve tamponlar arası ofseti denetle. İşaret yoksa, belirsizse veya sırası yanlışsa dudak override kapalı kalsın.
+- Acceptance: Sentetik tamponlar arası örnek ve geçersiz girdi testleri geçer; AVFAudio callback ve gerçek Türkçe ses davranışı henüz kabul sayılmaz. eSpeak zamanını Apple sesine taşıma; uygulama davranışını değiştirme.
+- Evidence: 2026-12-11 DONE: Swift 6 sentetik zaman çizelgesi geçti: 48 kHz iki tampondan 16 kHz kapatma aralıkları; belirsiz sahip, yanlış ofset/hiza, geriye giden/çakışan işaret, desteklenmeyen hız ve seyrek durumda override boş. Kaynak adaptörü AVFAudio'ya bağlanmadı; MAS-056 gerçek cihazı bekliyor.
+
+#### MAS-056 — iPhone Türkçe Apple sesinde gerçek fonem işaretlerini doğrula
+- Status: BLOCKED
+- Depends: MAS-055
+- Work: İlk izinli gerçek iPhone kabulünde, aynı Apple tr-TR sesiyle kullanıcının seçtiği “Babacım, seni çok seviyorum” ile bir P içeren cümle kullan. Callback sırasını, tampon ve bayt ofseti ilişkisini ve eşleşen ses dalgasını cihazda ölç. Tampon eşlemesi kesin değilse tahmin etme; ses normal devam eder, override açılmaz.
+- Acceptance: Gerçek iPhone’da B/P/M işaretleri aynı PCM’ye güvenilir bağlanırsa isteğe bağlı önizlemeye geç; ses ve işaretleri yalnız cihazda tut, araya girince eski turu at. Model kaynağı/tel ve saatte canlı aktarım ayrı kabul edilir.
+- Evidence: 2026-12-11 BLOCKED: Apple iki callback ve tampon içi bayt ofsetini belgeliyor, seçili tr-TR sesinde sıralama/tampon eşleme deneyi yok. Açılma koşulu: izinli cihaz önizlemesi; IPA/APK üretilmedi. MAS-055 yalnız dönüşüm sözleşmesi.
+
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
 - Depends: MAS-032, MAS-033, MAS-047, MAS-054
