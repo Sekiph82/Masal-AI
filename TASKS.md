@@ -278,3 +278,63 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Work: Hazırlanmış modellerle “Karıcım ara”, “Saat kaç?” ve birkaç normal Türkçe cümleyi sessizlik, TV, kendi sesi ve gerçek araya girme koşullarında dene. İlk hecenin korunmasını, yanlış kesmeleri ve eski yanıtın geri gelmemesini ölç. Apple ana sesi, zorlanmış Apple hatasında MOSS çıkışı, model eksikliği ve iptali ayrıştır.
 - Acceptance: İlk sese ve kesmeye kadar geçen süre, Türkçe telaffuz ve kaçan kesmeler kayıt altına alınır. Kullanıcı onayından önce gerçek arama veya imzalı paket yok.
 - Evidence: Açılma koşulu: Xcode 26 ve iOS 18+ test cihazı, yerel Core ML modelleri ve mevcut derleme izin kapısı. Henüz cihaz çalıştırılmadı.
+
+### Sprint 5.3 — Duix-Mobile kaynak denetimi ve bağımsız hazırlık
+
+#### MAS-038 — Duix kodunu MASAL ile eşle, doğrudan kullanım ve referansı ayır
+- Status: DONE
+- Depends: -
+- Work: Duix'in sabit commit'inde iOS SDK ve Metal çıkışını, Android render/ses/JNI yolunu, örnek avatar kaynaklarını, yayın ve lisans sınırlarını incele. MASAL'ın yerel ses, mimik ve nesil iptaliyle nelerin uyuştuğunu ayır.
+- Acceptance: Somut dosya/simge referansları, doğrudan kullanım/referans/almama kararı, özel yüz ve Watch kapıları [Docs/DuixMobileAudit.md](Docs/DuixMobileAudit.md) içinde. Deneme veya cihaz kabulü gibi sunma.
+- Evidence: 2026-12-11: Duix 690fe81 ve MASAL 5858835 kaynakları incelendi. SDK kodu veya ağırlıkları projeye alınmadı.
+
+#### MAS-039 — Duix materyallerini kullanma ve izole cihaz deneyi için sahip onayı
+- Status: OWNER APPROVAL
+- Depends: MAS-038
+- Work: Community License, atıf, kullanım eşiği, hazır avatar/model ZIP hakları ve ONNX Runtime/OpenCV/ncnn gibi ikililerin koşullarını ayrı kontrol et. Yalnız yerel deneme için sabit sürüm, kaynak listesi, boyut ve SHA256 bekle; ağsız kurulum planı hazırla. Cihaz deneyi için ana MASAL paketinden ayrı, yalnız örnek/sentetik içerik kullanan deney ve derleme sınırını netleştir.
+- Acceptance: İzole kullanım ve gerekiyorsa test derlemesi açıkça onaylı; ücret yok, hazır avatar hiçbir kişinin yerine geçmez, lisansı kanıtlanmamış parça kullanılmaz, açık repoya SDK/ağırlık/kişisel medya konulmaz. Uzaktan indirme, izin değiştirme ve normal sürüm paketleme onaylanmış sayılmaz.
+- Evidence: Kaynak okuması dışında Duix kullanımı, kopyası ve cihaz derlemesi yok.
+
+#### MAS-040 — Duix bağımlılığı olmadan ortak PCM, kare ve iptal sözleşmesini hazırla
+- Status: OPEN
+- Depends: MAS-038, MAS-035, MAS-036
+- Work: 16 kHz mono PCM16, yanıt nesli, parça sırası, ortak PTS, ses ve video sahipliği ile sınırlı tampon sözleşmesini mevcut MASAL test düzenine ekle. Sahte motorla hazırla/başlat/besle/bitir/iptal/yeniden başlatı ayır; gerçek model veya Watch bağlantısı taklit sonuç olarak etiketlensin.
+- Acceptance: Geç veya eski kare/ses atılır, doğal bitiş kesmeden ayrılır, motor hatasında normal yüz/ses yolu korunur. 10 klip, iki onaylı tek göz kırpma ve 12+3 bekleme akışı değişmez. Apple Türkçe ana ve MOSS yalnız yedek kalır. SDK, cihaz paketi veya ücretli çağrı gerekmez.
+- Evidence: -
+
+### Sprint 5.4 — Duix mobil/Watch karşılaştırması ve seçim
+
+#### MAS-041 — iPhone'da Duix hazır avatarı ve bağımsız video kare çıkışını ölç
+- Status: OPEN
+- Depends: MAS-039, MAS-040
+- Work: Xcode ve gerçek iPhone'da yalnız onaylı izole deney. Standart yerel PCM'yi GJLDigitalManager oturumuna ver. İç render callback'inden sahipliği güvenli kare/PTS çıkar; audio sampleBuffer'ı video sanma. Tek ses çıkışı, doğal bitiş, kesme ve yeniden giriş dene. Model kurulumu sonrası uçak modu ve ağ gözlemi yap.
+- Acceptance: Gerçek video kareleri, ilk görüntü/ilk ses, A/V farkı, kesme süresi, RAM/ısı ve 5 dk performansı kayda girer. İlk hece/son paket kaybolmaz, eski tura kare dönmez. Gerçek iPhone veya kare çıkışı yoksa BLOCKED; bu test Watch kabulü değildir.
+- Evidence: -
+
+#### MAS-042 — Android'de Duix RenderSink ve native modülü doğrula
+- Status: OPEN
+- Depends: MAS-039, MAS-040
+- Work: DUIX + RenderSink ile ImageFrame'in ham tamponu, maske, renk düzeni ve yeniden kullanım ömrünü gerçek ARM64 cihazda doğrula. PCM girişini, adlandırılmış hareketi ve stopPush/stopAudio farkını test et; eski JNI/NDK, paket boyutu ve 16 KB native uyumunu kaydet.
+- Acceptance: Normal Android akışı değişmeden isteğe bağlı demo çalışır; maske/kare bozukluğu, çift ses, eski tur ve arka plan mikrofonu olmaz. 16 KB doğrulanmadan dağıtım veya başarı kaydı yok. Ana APK derlenmez.
+- Evidence: -
+
+#### MAS-043 — Masal için ücretsiz, yerel ve yeniden üretilebilir özel avatar paketi yolu bul
+- Status: BLOCKED
+- Depends: MAS-038
+- Work: Önce sentetik veya lisanslı bir kaynakla Duix-Mobile'a uygun model hazırlama/aktarma aracının kanıtını bul. Çıktının hem temel kaynak hem avatar modeli gereklilikleri, ağırlık lisansı, kabul ettiği formatlar ve donanımı kaydet. Sonra kanıt varsa mevcut onaylı klipleri yalnız yerelde değerlendirecek güvenli A/B hazırla.
+- Acceptance: Kişisel fotoğraf/ses yükleme, sağlayıcıya gönderme, ücretli servis veya izin atlatma yok. Yerelde tekrar üretilebilen paketle B/P/M kapanışı, A açıklığı, alt dudak, gözlük ve tel ayrıntıları korunur. Duix-Avatar'ın MP4 çıktısı tek başına yeterli değildir.
+- Evidence: İncelenen Mobile checkout'ta doğrulanmış fotoğraf/klip → kişiye özel model üretim yolu bulunmadı. Açılma koşulu: resmi veya lisansı doğrulanmış uyumlu yerel hazırlama aracı ve sentetik kanıt.
+
+#### MAS-044 — iPhone çıktısını Series 7'ye senkronlu aktar ve iptali doğrula
+- Status: OPEN
+- Depends: MAS-041
+- Work: Duix yalnız iPhone'da. Anonim kısa ses+videoyu ortak PTS ile, üretimden sonra değil akarken, Series 7'ye taşıyabilecek yolu ayrı deneyde ölç. WatchConnectivity ayar kanalını medya kanalı sayma. Kilitli iPhone + mobil veri + kapalı laptop, bağlantı değişimi, geç gelen paket ve araya girme senaryolarını ölç.
+- Acceptance: Saatte yalnız yüz, ses ve canlı hareket birlikte; kesmede eski ses/görüntü tekrar oynatılmaz; laptop/ücretli altyapı yok. Dosya aktarımı veya önceden hazırlanmış klip canlı kanıt sayılmaz. Kilitli iPhone yolu çalışmazsa BLOCKED.
+- Evidence: -
+
+#### MAS-045 — Aynı Türkçe sesle DH_live Mini ve Duix karşılaştır, motoru değiştirme kararını kaydet
+- Status: OPEN
+- Depends: MAS-033, MAS-041, MAS-042, MAS-043, MAS-044
+- Work: Aynı ses, portre, senaryo ve cihaz koşullarıyla ilk ses/kare, dudak kalitesi, A/V farkı, iptal, ısı/bellek ve ağ/ücret bağımlılığını kıyasla. Sayısal kabul sınırlarını ölçümden önce belgeye yaz. Hazır avatarın teknik ölçümü kişisel yüz kabulünden ayrı tutulur.
+- Acceptance: Yalnız gerçek kanıt üstünse ve lisans/mahremiyet koşulları sağlanırsa kullanıcıya motor değişimi önerilir; aksi halde DH_live Mini ve mevcut animasyonlar korunur. Bu sprint IPA/APK, üretim bağımlılığı veya otomatik ana dal birleşimi yetkisi vermez.
+- Evidence: -
