@@ -190,11 +190,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 ### Sprint 4.2 — Paket, cihaz testi ve son teslim
 
 #### MAS-024 — Onaylı test paketlerini üret
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-023
 - Work: Onaylı imza ve hedef cihaz için Windows/GitHub yolu üzerinden iPhone + gömülü Watch paketi ve Android APK üret. Hazırlanan 12 animasyon ve 24 ağız görselinin Apple'a, ilgili kaynakların Android'e girdiğini doğrula.
 - Acceptance: Paketler imzalı, SHA ve sürüm kayıtlı, yalnız onaylı konuma teslim edilir. Kurulumu veya dağıtımı ayrıca onaylanmamışsa başlatma.
-- Evidence: -
+- Evidence: 2026-12-11 DONE: 2026-12-11: iPhone+gömülü Watch Ad Hoc IPA: watch-build.yml mode=adhoc run 48826306146 (commit 015c3f2, Xcode otomatik imza, ekip anahtarı): ARCHIVE/EXPORT OK; verify_masal_ipa: 0.1.0 (1) iPhone+Watch, profillerde 2/2 cihaz, bitiş 2027-12-11, imza+HealthKit okuma yetkisi+kullanım metinleri+1080 kare/24 ağız/90 Watch karesi OK; SHA-256 e26b57738324bbed3f1496d40e17192e27e7446355e72c14faa925c040c4472b. App ID'ler HealthKit ile kaydedildi (run 48826047864). Android debug APK run 48821404353 (commit a98163d) SHA-256 95cd147c9704d4e6cc61fb29cdcf39b1aeba785ad62944fd0f58395836e6bf30, 12 MP4+2 göz kırpma kontrolü OK. Teslim yalnız 3 günlük Actions eki. Kurulum yapılmadı.
 
 #### MAS-025 — Telefonlarda açılış, ses, yüz ve araya girme
 - Status: OPEN
