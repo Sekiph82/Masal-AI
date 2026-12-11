@@ -338,16 +338,22 @@ class EdgeSynthesis:
 
 
 class DHLiveFace:
-    """Talking-face video from the local DH_live Mini worker (Tools/dh_live_worker.py).
+    """Streams a talking face from the local DH_live Mini worker (Tools/dh_live_worker.py).
 
-    One persistent worker keeps the models loaded. Any failure returns None so the
-    reply is still spoken with the device's own lip animation.
+    start() returns at once with a job id; one background thread feeds the persistent
+    worker, which writes JPEG frames while the device is already playing the reply audio.
+    Devices fetch new frames with POST /v1/face. A new reply cancels unfinished older ones.
     """
     def __init__(self, python: str, worker: str, upstream: str, avatar: str):
         self.command = [python, "-I", worker, "--upstream", upstream, "--avatar", avatar]
-        self.lock = threading.Lock()
         self.process = None
         self.lines: queue.Queue = queue.Queue()
+        self.queue: queue.Queue = queue.Queue()
+        self.root = Path(tempfile.mkdtemp(prefix="masal-face-"))
+        self.jobs: OrderedDict[str, dict] = OrderedDict()
+        self.lock = threading.Lock()
+        self.healthy = True
+        threading.Thread(target=self._serve, daemon=True).start()
 
     def _start(self):
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -364,34 +370,85 @@ class DHLiveFace:
             self.process = None
 
     def warm(self):
-        with self.lock:
-            try:
-                if self.process is None or self.process.poll() is not None:
-                    self._start()
-            except Exception:
-                self._stop()
+        self.queue.put(None)
 
-    def __call__(self, wav: bytes) -> bytes | None:
-        try:
-            _, _, duration = read_pcm(wav, 45)
-        except InputError:
-            return None
-        with self.lock, tempfile.TemporaryDirectory(prefix="masal-face-") as tmp:
+    def _serve(self):
+        while True:
+            job = self.queue.get()
             try:
                 if self.process is None or self.process.poll() is not None:
                     self._start()
-                source, low, out = Path(tmp, "in.wav"), Path(tmp, "16k.wav"), Path(tmp, "face.mp4")
-                source.write_bytes(wav)
-                low.write_bytes(ffmpeg_wav(source, 16_000))
-                self.process.stdin.write(json.dumps({"wav": str(low), "out": str(out)}) + "\n")
+                self.healthy = True
+                if job is None:
+                    continue
+                if (job["dir"] / "cancel").exists():
+                    continue
+                self.process.stdin.write(json.dumps({"wav": str(job["wav"]), "out": str(job["dir"])}) + chr(10))
                 self.process.stdin.flush()
-                answer = json.loads(self.lines.get(timeout=20 + 3 * duration))
+                answer = json.loads(self.lines.get(timeout=30 + 3 * job["seconds"]))
                 if not answer.get("ok"):
-                    return None
-                return out.read_bytes()
+                    job["failed"] = True
             except Exception:
-                self._stop()  # a stuck or crashed worker is restarted on the next reply
-                return None
+                self.healthy = False
+                if job is not None:
+                    job["failed"] = True
+                self._stop()  # a stuck or crashed worker is restarted for the next reply
+
+    def start(self, wav: bytes, pinned: bool = False) -> dict | None:
+        """Queue a render of this reply audio; returns the stream descriptor for the device."""
+        if not self.healthy:
+            return None
+        try:
+            _, _, seconds = read_pcm(wav, 45)
+            job_id = uuid4().hex
+            folder = self.root / job_id
+            folder.mkdir()
+            source = folder / "in.wav"
+            source.write_bytes(wav)
+            low = folder / "16k.wav"
+            low.write_bytes(ffmpeg_wav(source, 16_000))
+        except (InputError, OSError, subprocess.SubprocessError, wave.Error, EOFError):
+            return None
+        job = {"dir": folder, "wav": low, "seconds": seconds, "pinned": pinned, "failed": False}
+        with self.lock:
+            for old_id, old in list(self.jobs.items()):
+                if not old["pinned"] and not (old["dir"] / "done").exists():
+                    (old["dir"] / "cancel").touch()
+            self.jobs[job_id] = job
+            unpinned = [k for k, v in self.jobs.items() if not v["pinned"]]
+            for old_id in unpinned[:-6]:
+                shutil.rmtree(self.jobs.pop(old_id)["dir"], ignore_errors=True)
+        self.queue.put(job)
+        # Hold the reply until the first frames exist, so the face stays ahead of the voice.
+        ahead = min(18, math.ceil(seconds * 25))
+        deadline = time.monotonic() + 4
+        while (time.monotonic() < deadline and not job["failed"]
+               and not (folder / "p" / f"{ahead - 1}.jpg").exists()):
+            time.sleep(0.04)
+        return {"id": job_id, "fps": 25, "frames": math.ceil(seconds * 25)}
+
+    def frames(self, job_id: Any, start: Any, watch: bool) -> dict:
+        """Frames from ``start`` that exist now (at most 40), and whether the render is over."""
+        if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
+            raise InputError("invalid face id")
+        if type(start) is not int or not 0 <= start < 10_000:
+            raise InputError("invalid frame")
+        with self.lock:
+            job = self.jobs.get(job_id)
+        if job is None:
+            return {"frames": [], "done": True}
+        folder = job["dir"] / ("w" if watch else "p")
+        frames = []
+        for number in range(start, start + 40):
+            path = folder / f"{number}.jpg"
+            try:
+                frames.append(base64.b64encode(path.read_bytes()).decode("ascii"))
+            except OSError:
+                break
+        over = job["failed"] or (job["dir"] / "done").exists() or (job["dir"] / "cancel").exists()
+        if over and len(frames) == 40:
+            over = False  # more frames are already waiting on disk
+        return {"frames": frames, "done": over}
 
 
 WATCH_FACE_FPS = 12.5
@@ -409,35 +466,12 @@ def timed(name, call, *args):
             log.append(f"{name} {time.monotonic() - started:.1f}")
 
 
-def face_frames(mp4: bytes) -> list[str] | None:
-    """Split a talking-face MP4 into small JPEG frames for Apple Watch (no MP4 decoder there).
-
-    Frame n is shown from n / WATCH_FACE_FPS seconds of the reply audio.
-    """
-    exe = os.environ.get("MASAL_FFMPEG") or shutil.which("ffmpeg")
-    if not exe:
-        return None
-    with tempfile.TemporaryDirectory(prefix="masal-watch-") as tmp:
-        source = Path(tmp, "face.mp4")
-        source.write_bytes(mp4)
-        try:
-            subprocess.run([exe, "-v", "error", "-nostdin", "-i", str(source),
-                            "-vf", f"fps={WATCH_FACE_FPS},scale=240:426", "-q:v", "12",
-                            str(Path(tmp, "%04d.jpg"))], check=True, timeout=30, capture_output=True)
-        except (OSError, subprocess.SubprocessError):
-            return None
-        files = sorted(Path(tmp).glob("*.jpg"))
-        if not 0 < len(files) <= 60 * WATCH_FACE_FPS:
-            return None
-        return [base64.b64encode(f.read_bytes()).decode("ascii") for f in files]
-
-
 def for_device(reply: dict, face_format: Any) -> dict:
-    """Swap the MP4 for JPEG frames when the device asked for them (Apple Watch)."""
-    if face_format != "jpeg" or not reply.get("face_video"):
+    """Apple Watch gets 12.5 FPS small frames of the same face stream."""
+    stream = reply.get("face_stream")
+    if face_format != "jpeg" or not stream:
         return reply
-    frames = face_frames(base64.b64decode(reply["face_video"]))
-    return {**reply, "face_video": None, "face_frames": frames, "face_frames_fps": WATCH_FACE_FPS if frames else None}
+    return {**reply, "face_stream": {**stream, "fps": WATCH_FACE_FPS, "frames": math.ceil(stream["frames"] / 2)}}
 
 
 class LocalProjectHandoffs:
@@ -570,40 +604,32 @@ class Avatar:
                 self.sessions.popitem(last=False)
             return True
 
-    def _voice(self, text, expression, action=None):
-        video = None
-        if self.face and hasattr(self.synthesize, "speak"):
-            # Render the face while the same audio is aligned for the fallback lip cues.
+    def _voice(self, text, expression, action=None, pinned=False):
+        stream = None
+        if self.face and getattr(self.face, "healthy", True) and hasattr(self.synthesize, "speak"):
+            # Reply at once; the face streams while the device plays the audio. No lip cues needed.
             try:
                 raw = timed("tts", self.synthesize.speak, text)
             except Exception:
                 raw = None
             if raw is not None:
-                result = {}
-                worker = threading.Thread(target=lambda: result.update(video=self.face(raw)), daemon=True)
-                worker.start()
-                try:
-                    cues = timed("align", self.synthesize.align, raw, text)
-                except Exception as e:
-                    raise ProviderError("lip alignment unavailable") from e
-                waited = time.monotonic()
-                worker.join()
-                STAGES.log.append(f"face+{time.monotonic() - waited:.1f}") if getattr(STAGES, "log", None) is not None else None
-                video = result.get("video")
+                stream = timed("face", self.face.start, raw, pinned)
+                cues = [] if stream else timed("align", self.synthesize.align, raw, text)
             else:
-                raw, cues = self.synthesize(text)  # offline fallback voice
-                video = self.face(raw)
+                raw, cues = timed("voice", self.synthesize, text)  # offline fallback voice
         else:
             raw, cues = timed("voice", self.synthesize, text)
-            video = timed("face", self.face, raw) if self.face else None
+            if self.face:
+                stream = self.face.start(raw, pinned)
         return {"text": text, "expression": expression, "audio_wav": base64.b64encode(raw).decode("ascii"),
                 "visemes": cues, "action": action,
-                # Silent 25 FPS talking-face MP4; show frame floor(audio_seconds * 25) while the audio plays.
-                "face_video": base64.b64encode(video).decode("ascii") if video else None}
+                # Fetch JPEG frames with POST /v1/face; show frame floor(audio_seconds * fps).
+                "face_stream": stream}
 
     def opening(self):
         if self.opening_cache is None:
-            self.opening_cache = self._voice(OPENING + (MODE_QUESTION if self.handoffs or self.channels else ""), "smile")
+            self.opening_cache = self._voice(OPENING + (MODE_QUESTION if self.handoffs or self.channels else ""), "smile",
+                                             pinned=True)
         return self.opening_cache
 
     def turn(self, sid, audio, generation=None, utc_offset_minutes=None):
@@ -617,7 +643,7 @@ class Avatar:
             raise InputError("invalid device UTC offset")
         audio = wave_from_b64(audio)
         blank = {"text": "", "expression": "neutral", "audio_wav": None, "visemes": [], "action": None,
-                 "face_video": None}
+                 "face_stream": None}
         def current():
             with self.lock:
                 return generation is None or self.generations.get(sid, (0, -1))[1] == generation
@@ -804,6 +830,8 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
             return
 
         def note(self, status, detail=""):
+            if getattr(self, "quiet", False) and status == 200:
+                return  # frame polls would flood the log
             # Content-free access line: path, status, duration and error type only.
             took = time.monotonic() - getattr(self, "started", time.monotonic())
             peer = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()[:40]
@@ -823,7 +851,7 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(raw)
-            except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
                 # The client may cancel when a new turn begins. Do not retry a
                 # dropped response, particularly one containing a device action.
                 self.close_connection = True
@@ -833,6 +861,21 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
             provided = self.headers.get("Authorization", "").encode("utf-8")
             if not hmac.compare_digest(provided, ("Bearer " + key).encode("utf-8")):
                 self.send_json(401, {"error": "unauthorized"})
+                return
+            if self.path == "/v1/face":
+                # Frame polling is light and must not wait behind a running turn.
+                try:
+                    n = int(self.headers.get("Content-Length", "-1"))
+                    if not 2 <= n <= 4096 or avatar.face is None:
+                        raise InputError("invalid face request")
+                    body = json.loads(self.rfile.read(n))
+                    if not isinstance(body, dict):
+                        raise InputError("object required")
+                    self.quiet = True
+                    self.send_json(200, avatar.face.frames(body.get("id"), body.get("from"),
+                                                           body.get("face_format") == "jpeg"))
+                except (InputError, ValueError, UnicodeError):
+                    self.send_json(400, {"error": "invalid input"})
                 return
             if self.path not in ("/v1/opening", "/v1/turn"):
                 self.send_json(404, {"error": "not found"})
@@ -889,7 +932,7 @@ if __name__ == "__main__":
     dh = [os.environ.get(k) for k in ("MASAL_DH_PYTHON", "MASAL_DH_UPSTREAM", "MASAL_DH_AVATAR")]
     if all(dh):
         face = DHLiveFace(dh[0], str(Path(__file__).resolve().parent.parent / "Tools" / "dh_live_worker.py"), dh[1], dh[2])
-        threading.Thread(target=face.warm, daemon=True).start()
+        face.warm()
     outbox = os.environ.get("MASAL_CLAUDE_OUTBOX")
     channel_projects = os.environ.get("MASAL_CLAUDE_PROJECTS")
     channels = ChannelProjectJobs(json.loads(channel_projects), os.environ.get("MASAL_CLAUDE_CHANNEL_TOKEN",""),

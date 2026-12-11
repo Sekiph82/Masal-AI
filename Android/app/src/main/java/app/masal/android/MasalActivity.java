@@ -49,6 +49,7 @@ public final class MasalActivity extends Activity {
     private final ExecutorService microphone = Executors.newSingleThreadExecutor();
     private final ExecutorService api = Executors.newFixedThreadPool(2);
     private final ExecutorService cancels = Executors.newSingleThreadExecutor();
+    private final ExecutorService faces = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ReplyGeneration turns = new ReplyGeneration();
     private final AudioAttributes voiceAttributes = new AudioAttributes.Builder()
@@ -67,7 +68,7 @@ public final class MasalActivity extends Activity {
     private AudioFocusRequest focus;
     private int oldMode = AudioManager.MODE_NORMAL;
     private boolean modeChanged, speakerSelected, focusHeld;
-    private MediaPlayer output;
+    private volatile MediaPlayer output;
     // Read by the mic worker; application state otherwise lives on the main thread.
     private volatile boolean speaking;
     private boolean resumed, prompted, didWarnSetup, manualMute, opened;
@@ -146,6 +147,7 @@ public final class MasalActivity extends Activity {
         stopForeground();
         microphone.shutdownNow();
         api.shutdownNow();
+        faces.shutdownNow();
         cancels.shutdown();
         if (tts != null) { tts.shutdown(); tts = null; }
         ui.removeCallbacksAndMessages(null);
@@ -314,6 +316,7 @@ public final class MasalActivity extends Activity {
                     face.startSpeech(current, reply);
                     speaking = true;
                     current.start();
+                    if (reply.faceStream != null && transport != null) fetchFace(transport, reply.faceStream, current, ticket);
                 } catch (RuntimeException e) {
                     stopSound();
                     fail("Yanıt oynatılamadı.");
@@ -348,6 +351,29 @@ public final class MasalActivity extends Activity {
             stopSound();
             fail("Yanıt oynatılamadı.");
         }
+    }
+
+    /** Pulls DH_live frames while this reply plays; the face shows them on the audio clock. */
+    private void fetchFace(VoiceTransport service, VoiceTransport.FaceStream stream, MediaPlayer player, long ticket) {
+        VoiceTransport.Call call = new VoiceTransport.Call();
+        faces.execute(() -> {
+            int next = 0;
+            while (output == player && turns.owns(ticket) && next < stream.frames) {
+                try {
+                    VoiceTransport.FaceBatch batch = service.face(call, stream.id, next);
+                    next += batch.frames.size();
+                    if (!batch.frames.isEmpty()) ui.post(() -> {
+                        if (output == player) face.addTalkingFrames(batch.frames);
+                    });
+                    if (batch.done && batch.frames.isEmpty()) return;
+                    if (batch.frames.size() < 40) Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    return;
+                } catch (Exception e) {
+                    try { Thread.sleep(400); } catch (InterruptedException stop) { return; }
+                }
+            }
+        });
     }
 
     private void onFocusChange(int change) {

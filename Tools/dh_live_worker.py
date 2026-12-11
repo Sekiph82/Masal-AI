@@ -3,10 +3,10 @@
 Run with the DH_live venv's Python, from anywhere:
     python dh_live_worker.py --upstream <DH_live checkout> --avatar <prepared assets dir>
 It loads the pinned weights once, then reads one JSON request per stdin line:
-    {"wav": "<16 kHz mono PCM16 wav>", "out": "<new .mp4 path>"}
+    {"wav": "<16 kHz mono PCM16 wav>", "out": "<frame folder>"}
 and answers one JSON line: {"ok": true, "frames": N, "seconds": T} or {"ok": false, "error": "..."}.
-The MP4 is silent H.264, 25 FPS, 360x640, exactly ceil(duration*25) frames, so a
-client can show frame floor(audio_time*25) of it while it plays its own audio.
+Frames are JPEGs written one by one (see Renderer.render), exactly ceil(duration*25)
+phone frames, so a client can show frame floor(audio_time*25) while it plays the audio.
 """
 import argparse
 import gzip
@@ -27,6 +27,7 @@ WEIGHTS = {
 }
 FPS = 25
 OUT_W, OUT_H = 360, 640
+WATCH_W, WATCH_H = 240, 426
 
 
 class Renderer:
@@ -96,6 +97,12 @@ class Renderer:
         self.scale = (OUT_W / source_w, OUT_H / source_h)
 
     def render(self, wav: Path, out: Path) -> int:
+        """Write JPEG frames into ``out`` as they are made, so a reply can play while it renders.
+
+        out/p/<n>.jpg: 360x640 phone frame n (25 FPS). out/w/<n>.jpg: 240x426 watch frame n
+        (12.5 FPS, every second phone frame). A frame appears atomically (rename); out/done
+        holds the final phone frame count. Creating out/cancel stops the render early.
+        """
         cv2, np, torch = self.cv2, self.np, self.torch
         with wave.open(str(wav), "rb") as source:
             if (source.getnchannels(), source.getsampwidth(), source.getframerate()) != (1, 2, 16000):
@@ -104,56 +111,60 @@ class Renderer:
         if not 0.2 <= duration <= 60:
             raise ValueError("audio length out of range")
         expected = math.ceil(duration * FPS)
-        if out.suffix.lower() != ".mp4" or out.exists():
-            raise ValueError("choose a new .mp4 output path")
+        phone, watch = out / "p", out / "w"
+        phone.mkdir(parents=True, exist_ok=True)
+        watch.mkdir(parents=True, exist_ok=True)
+
+        def publish(folder: Path, number: int, data: bytes):
+            temp = folder / f"{number}.tmp"
+            temp.write_bytes(data)
+            os.replace(temp, folder / f"{number}.jpg")
+
+        def emit(number: int, image):
+            publish(phone, number, cv2.imencode(".jpg", image[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes())
+            if number % 2 == 0:
+                small = cv2.resize(image, (WATCH_W, WATCH_H), interpolation=cv2.INTER_AREA)
+                publish(watch, number // 2,
+                        cv2.imencode(".jpg", small[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes())
+
         bs_array = self.Audio2bs(str(wav), self.audio_model)[5:] * 0.5
-        encoder = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
-             "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264",
-             "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
-            stdin=subprocess.PIPE)
         last_valid = np.zeros([12], dtype=np.float32)
         last = None
         written = 0
-        try:
-            for index in range(min(len(bs_array), expected)):
-                frame_index = index % len(self.mats)
-                bs = np.zeros([12], dtype=np.float32)
-                bs[:6] = bs_array[index, :6]
-                verts = (self.blendshape * bs[:6].reshape(6, 1, 1)).sum(axis=0)
-                y_bias = verts[4, 1] - verts[5, 1]
-                if y_bias > 0 or y_bias < -45:
-                    bs = bs * 0.5 + last_valid * 0.5
-                else:
-                    last_valid = bs.copy()
-                buffer = self.std_v[frame_index, :, :2].copy() / self.model_size - 1
-                rgba = self.gl.render2cv(buffer, out_size=self.out_size, mat_world=self.mats[frame_index], bs_array=bs)
-                rgba = rgba[::2, ::2, :]
-                gl_tensor = torch.from_numpy(rgba / 255.).float().permute(2, 0, 1).unsqueeze(0)
-                source = cv2.resize(self.std_imgs[frame_index], (self.model_size, self.model_size))
-                source = torch.from_numpy(source / 255.).float().permute(2, 0, 1).unsqueeze(0)
-                with torch.inference_mode():
-                    warped = self.mini.interface(source.to(self.device), gl_tensor.to(self.device))
-                face = (warped.squeeze(0).cpu().float().numpy().transpose(1, 2, 0) * 255.0).clip(0, 255).astype(np.uint8)
-                x0, y0, x1, y1 = self.rects[frame_index]
-                sx, sy = self.scale
-                x0, x1, y0, y1 = round(x0 * sx), round(x1 * sx), round(y0 * sy), round(y1 * sy)
-                image = self.frames[frame_index].copy()
-                image[y0:y1, x0:x1] = cv2.resize(face[:, :, :3], (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
-                last = image.tobytes()
-                encoder.stdin.write(last)
-                written += 1
-            # The audio model drops a few edge frames: hold the last face so video covers all audio.
-            while written < expected and last is not None:
-                encoder.stdin.write(last)
-                written += 1
-            encoder.stdin.close()
-            if encoder.wait(timeout=60) != 0:
-                raise RuntimeError("encoder failed")
-        except BaseException:
-            encoder.kill()
-            out.unlink(missing_ok=True)
-            raise
+        for index in range(min(len(bs_array), expected)):
+            if (out / "cancel").exists():
+                return written
+            frame_index = index % len(self.mats)
+            bs = np.zeros([12], dtype=np.float32)
+            bs[:6] = bs_array[index, :6]
+            verts = (self.blendshape * bs[:6].reshape(6, 1, 1)).sum(axis=0)
+            y_bias = verts[4, 1] - verts[5, 1]
+            if y_bias > 0 or y_bias < -45:
+                bs = bs * 0.5 + last_valid * 0.5
+            else:
+                last_valid = bs.copy()
+            buffer = self.std_v[frame_index, :, :2].copy() / self.model_size - 1
+            rgba = self.gl.render2cv(buffer, out_size=self.out_size, mat_world=self.mats[frame_index], bs_array=bs)
+            rgba = rgba[::2, ::2, :]
+            gl_tensor = torch.from_numpy(rgba / 255.).float().permute(2, 0, 1).unsqueeze(0)
+            source = cv2.resize(self.std_imgs[frame_index], (self.model_size, self.model_size))
+            source = torch.from_numpy(source / 255.).float().permute(2, 0, 1).unsqueeze(0)
+            with torch.inference_mode():
+                warped = self.mini.interface(source.to(self.device), gl_tensor.to(self.device))
+            face = (warped.squeeze(0).cpu().float().numpy().transpose(1, 2, 0) * 255.0).clip(0, 255).astype(np.uint8)
+            x0, y0, x1, y1 = self.rects[frame_index]
+            sx, sy = self.scale
+            x0, x1, y0, y1 = round(x0 * sx), round(x1 * sx), round(y0 * sy), round(y1 * sy)
+            image = self.frames[frame_index].copy()
+            image[y0:y1, x0:x1] = cv2.resize(face[:, :, :3], (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
+            last = image
+            emit(written, image)
+            written += 1
+        # The audio model drops a few edge frames: hold the last face so the frames cover all audio.
+        while written < expected and last is not None:
+            emit(written, last)
+            written += 1
+        (out / "done").write_text(str(written), encoding="ascii")
         return written
 
 

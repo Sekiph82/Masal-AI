@@ -27,21 +27,34 @@ final class VoiceTransport {
         final byte[] audio;
         final JSONArray visemes;
         final JSONObject action;
-        /** Silent 25 FPS talking-face MP4 rendered by the server, or null. */
-        final byte[] faceVideo;
+        /** DH_live talking face still rendering on the server, or null. */
+        final FaceStream faceStream;
         Reply(JSONObject data) {
             text = data.optString("text", "");
             expression = data.optString("expression", "neutral");
             audio = data.isNull("audio_wav") ? null : Base64.decode(data.optString("audio_wav"), Base64.NO_WRAP);
             visemes = data.optJSONArray("visemes");
             action = data.optJSONObject("action");
-            byte[] face = null;
-            if (!data.isNull("face_video")) {
-                try { face = Base64.decode(data.optString("face_video"), Base64.NO_WRAP); }
-                catch (IllegalArgumentException ignored) { }
-            }
-            faceVideo = face != null && face.length > 1000 ? face : null;
+            JSONObject face = data.optJSONObject("face_stream");
+            faceStream = face == null ? null : FaceStream.from(face);
         }
+    }
+    static final class FaceStream {
+        final String id;
+        final double fps;
+        final int frames;
+        private FaceStream(String id, double fps, int frames) { this.id = id; this.fps = fps; this.frames = frames; }
+        static FaceStream from(JSONObject o) {
+            String id = o.optString("id");
+            double fps = o.optDouble("fps", 25);
+            int frames = o.optInt("frames", 0);
+            if (!id.matches("[0-9a-f]{32}") || !(fps > 0 && fps <= 30) || frames <= 0 || frames > 1500) return null;
+            return new FaceStream(id, fps, frames);
+        }
+    }
+    static final class FaceBatch {
+        final java.util.List<byte[]> frames = new java.util.ArrayList<>();
+        boolean done;
     }
     static final class Call {
         private volatile HttpsURLConnection connection;
@@ -73,7 +86,21 @@ final class VoiceTransport {
             .put("audio_wav", Base64.encodeToString(pcmWav, Base64.NO_WRAP))
             .put("utc_offset_minutes", TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000));
     }
+    /** New talking-face frames from {@code start} (at most 40) and whether rendering is over. */
+    FaceBatch face(Call call, String id, int start) throws Exception {
+        JSONObject data = postJson(call, "face", new JSONObject().put("id", id).put("from", start));
+        FaceBatch batch = new FaceBatch();
+        JSONArray list = data.optJSONArray("frames");
+        if (list != null) for (int i = 0; i < Math.min(40, list.length()); i++) {
+            batch.frames.add(Base64.decode(list.getString(i), Base64.NO_WRAP));
+        }
+        batch.done = data.optBoolean("done", true);
+        return batch;
+    }
     private Reply post(Call call, String path, JSONObject body) throws Exception {
+        return new Reply(postJson(call, path, body));
+    }
+    private JSONObject postJson(Call call, String path, JSONObject body) throws Exception {
         HttpsURLConnection c = (HttpsURLConnection) server.resolve("/v1/" + path).toURL().openConnection();
         if (!call.install(c)) throw new IOException("Cancelled");
         try {
@@ -95,7 +122,7 @@ final class VoiceTransport {
                     if (out.size() + n > 6500000) throw new IOException("Reply too long");
                     out.write(buffer, 0, n);
                 }
-                return new Reply(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
+                return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
             }
         } finally { c.disconnect(); }
     }

@@ -1,18 +1,32 @@
-# MASAL Windows sunucusu: Claude API + yerel Whisper/eSpeak/Vislign.
-# Anahtarlar gizli girilir, diske ve repoya yazilmaz; yalniz bu PowerShell oturumunda yasar.
+# MASAL Windows sunucusu: Claude API + yerel Whisper, Edge TTS ve DH_live yuzu.
+# Anahtarlar ilk acilista bir kez sorulur ve Windows DPAPI ile yalniz bu Windows kullanicisinin
+# acabilecegi bicimde %LOCALAPPDATA%\MasalAI\anahtarlar altina sifreli kaydedilir (repoya girmez).
+# Anahtarlari yeniden girmek icin: -YeniAnahtar
+param([switch]$YeniAnahtar)
 $ErrorActionPreference = "Stop"
 $voice = Join-Path $env:LOCALAPPDATA "MasalAI\voice-v1"
 $py = Join-Path $voice "venv\Scripts\python.exe"
 $server = Join-Path $PSScriptRoot "..\Backend\masal_server.py"
 
-function Read-Secret($prompt) {
-    $s = Read-Host $prompt -AsSecureString
-    [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+$vault = Join-Path $env:LOCALAPPDATA "MasalAI\anahtarlar"
+function Get-SavedSecret($name, $prompt) {
+    $file = Join-Path $vault "$name.dpapi"
+    if (-not $YeniAnahtar -and (Test-Path $file)) {
+        $secure = Get-Content $file -Raw | ConvertTo-SecureString  # DPAPI: only this Windows user
+    } else {
+        $secure = Read-Host $prompt -AsSecureString
+        New-Item -ItemType Directory -Force $vault | Out-Null
+        $secure | ConvertFrom-SecureString | Set-Content $file -Encoding ascii
+    }
+    [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
 }
 
-if (-not $env:ANTHROPIC_API_KEY) { $env:ANTHROPIC_API_KEY = Read-Secret "Anthropic API anahtari" }
-if (-not $env:MASAL_DEVICE_TOKEN) { $env:MASAL_DEVICE_TOKEN = Read-Secret "Cihaz erisim anahtari (telefondakiyle ayni, 32+ karakter)" }
-if ($env:MASAL_DEVICE_TOKEN.Length -lt 32) { throw "Cihaz erisim anahtari en az 32 karakter olmali." }
+if (-not $env:ANTHROPIC_API_KEY) { $env:ANTHROPIC_API_KEY = Get-SavedSecret "anthropic" "Anthropic API anahtari" }
+if (-not $env:MASAL_DEVICE_TOKEN) { $env:MASAL_DEVICE_TOKEN = Get-SavedSecret "cihaz" "Cihaz erisim anahtari (telefondakiyle ayni, 32+ karakter)" }
+if ($env:MASAL_DEVICE_TOKEN.Length -lt 32) {
+    Remove-Item (Join-Path $vault "cihaz.dpapi") -ErrorAction SilentlyContinue
+    throw "Cihaz erisim anahtari en az 32 karakter olmali. Yeniden baslatip tekrar girin."
+}
 
 $env:MASAL_WHISPER_MODEL = Join-Path $voice "faster-whisper-small"
 $espeakDir = Join-Path $voice "espeak-verified-portable-v4\eSpeak NG"

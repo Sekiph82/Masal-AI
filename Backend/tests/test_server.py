@@ -45,42 +45,66 @@ class Flow(unittest.TestCase):
         self.assertEqual(len(self.calls[1][1]),2)
         self.assertEqual(self.calls[2][1],[])
 
-    def test_face_video_is_attached_rendered_from_the_spoken_audio(self):
-        self.assertIsNone(self.app.turn(self.id, b64(voice()))['face_video'])
+    def test_face_stream_starts_from_the_spoken_audio_without_waiting(self):
+        self.assertIsNone(self.app.turn(self.id, b64(voice()))['face_stream'])
         heard = []
-        self.app.face = lambda wav: heard.append(wav) or b'mp4-bytes'
+        class Face:
+            healthy = True
+            def start(self, wav, pinned=False):
+                heard.append((wav, pinned))
+                return {'id': 'f' * 32, 'fps': 25, 'frames': 5}
+        self.app.face = Face()
         r = self.app.turn(self.id, b64(voice()))
-        self.assertEqual(base64.b64decode(r['face_video']), b'mp4-bytes')
-        self.assertEqual(heard, [voice()])
-        self.app.face = lambda wav: None  # renderer failure: still speak, device animates lips
+        self.assertEqual(r['face_stream']['id'], 'f' * 32)
+        self.assertEqual(heard, [(voice(), False)])
+        self.app.opening()
+        self.assertEqual(heard[-1][1], True)  # the cached greeting keeps its frames
+        self.app.face.start = lambda wav, pinned=False: None  # renderer down: device animates lips
         r = self.app.turn(self.id, b64(voice()))
-        self.assertIsNone(r['face_video'])
+        self.assertIsNone(r['face_stream'])
         self.assertTrue(r['audio_wav'])
 
-    def test_face_renders_alongside_alignment_for_split_voices(self):
+    def test_split_voice_skips_lip_alignment_when_the_face_streams(self):
+        aligned = []
         class Split:
             def speak(self, text): return voice()
-            def align(self, raw, text): return [{'start': 0, 'end': .1, 'shape': 'O', 'amount': .5}]
+            def align(self, raw, text):
+                aligned.append(text)
+                return [{'start': 0, 'end': .1, 'shape': 'O', 'amount': .5}]
             def __call__(self, text): raise AssertionError('use speak/align')
-        self.app.synthesize = Split()
-        self.app.face = lambda wav: b'face'
+        class Face:
+            healthy = True
+            def __init__(self): self.stream = {'id': 'a' * 32, 'fps': 25, 'frames': 3}
+            def start(self, wav, pinned=False): return self.stream
+        self.app.synthesize, self.app.face = Split(), Face()
         r = self.app.turn(self.id, b64(voice()))
-        self.assertEqual((r['visemes'][0]['shape'], base64.b64decode(r['face_video'])), ('O', b'face'))
+        self.assertEqual((r['visemes'], aligned), ([], []))
+        self.app.face.stream = None
+        r = self.app.turn(self.id, b64(voice()))
+        self.assertEqual(r['visemes'][0]['shape'], 'O')
 
-    def test_watch_gets_jpeg_frames_instead_of_the_mp4(self):
+    def test_face_frames_stream_from_disk_and_watch_gets_half_rate(self):
         import masal_server
-        reply = {'text': 'x', 'face_video': b64(b'mp4')}
+        face = masal_server.DHLiveFace('python', 'w.py', 'u', 'a')
+        folder = face.root / ('b' * 32)
+        (folder / 'p').mkdir(parents=True)
+        (folder / 'w').mkdir()
+        face.jobs['b' * 32] = {'dir': folder, 'pinned': False, 'failed': False}
+        for n in range(3):
+            (folder / 'p' / f'{n}.jpg').write_bytes(b'p%d' % n)
+        (folder / 'w' / '0.jpg').write_bytes(b'w0')
+        got = face.frames('b' * 32, 1, False)
+        self.assertEqual(([base64.b64decode(x) for x in got['frames']], got['done']), ([b'p1', b'p2'], False))
+        (folder / 'done').write_text('3')
+        self.assertEqual(face.frames('b' * 32, 3, False), {'frames': [], 'done': True})
+        self.assertEqual([base64.b64decode(x) for x in face.frames('b' * 32, 0, True)['frames']], [b'w0'])
+        self.assertEqual(face.frames('c' * 32, 0, False), {'frames': [], 'done': True})
+        with self.assertRaises(InputError):
+            face.frames('../x', 0, False)
+        reply = {'face_stream': {'id': 'b' * 32, 'fps': 25, 'frames': 9}}
         self.assertIs(masal_server.for_device(reply, None), reply)
-        self.assertIs(masal_server.for_device({'face_video': None}, 'jpeg')['face_video'], None)
-        original = masal_server.face_frames
-        masal_server.face_frames = lambda mp4: [b64(b'jpg-' + mp4)]
-        try:
-            out = masal_server.for_device(reply, 'jpeg')
-        finally:
-            masal_server.face_frames = original
-        self.assertEqual((out['face_video'], out['face_frames'], out['face_frames_fps']),
-                         (None, [b64(b'jpg-mp4')], masal_server.WATCH_FACE_FPS))
-        self.assertEqual(reply['face_video'], b64(b'mp4'))  # the cached reply is not changed
+        self.assertEqual(masal_server.for_device(reply, 'jpeg')['face_stream'],
+                         {'id': 'b' * 32, 'fps': masal_server.WATCH_FACE_FPS, 'frames': 5})
 
     def test_call_is_exact_and_only_confirmed_in_its_own_session(self):
         self.text = "KARICIM'ı ara."

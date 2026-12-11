@@ -18,19 +18,23 @@ struct MasalVoiceReply: Decodable {
     let audioWav: String?
     let visemes: [Viseme]
     let action: DeviceAction?
-    /// Silent 25 FPS DH_live talking-face MP4 rendered by the server, if any.
-    let faceVideo: String?
-    /// Apple Watch: the same face as small JPEG frames, frame n from n / faceFramesFps seconds.
-    let faceFrames: [String]?
-    let faceFramesFps: Double?
+    struct FaceStream: Decodable {
+        let id: String
+        let fps: Double
+        let frames: Int
+    }
+    /// DH_live talking face still rendering on the server: fetch its JPEG frames with
+    /// `MasalVoiceTransport.face(_:from:)` and show frame floor(audio_seconds * fps).
+    let faceStream: FaceStream?
 
     var audio: Data? {
         audioWav.flatMap { Data(base64Encoded: $0) }
     }
+}
 
-    var faceMovie: Data? {
-        faceVideo.flatMap { Data(base64Encoded: $0) }.flatMap { $0.count > 1000 ? $0 : nil }
-    }
+struct MasalFaceFrames: Decodable {
+    let frames: [String]
+    let done: Bool
 }
 
 struct MasalVoiceTransport {
@@ -68,7 +72,22 @@ struct MasalVoiceTransport {
             withJSONObject: fields.merging(Self.faceRequest) { current, _ in current }))
     }
 
-    /// watchOS has no MP4 decoder, so the watch asks for JPEG frames instead of the video.
+    /// New talking-face frames from `start` (at most 40 per call) and whether rendering is over.
+    func face(_ id: String, from start: Int) async throws -> MasalFaceFrames {
+        var req = URLRequest(url: endpoint.appendingPathComponent("v1").appendingPathComponent("face"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer " + credential, forHTTPHeaderField: "Authorization")
+        let fields: [String: Any] = ["id": id, "from": start]
+        req.httpBody = try JSONSerialization.data(withJSONObject: fields.merging(Self.faceRequest) { a, _ in a })
+        let (data, response) = try await requests.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 4_000_000 else {
+            throw Failure.badResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        return try JSONDecoder().decode(MasalFaceFrames.self, from: data)
+    }
+
+    /// The watch asks for small 12.5 FPS frames; the iPhone gets 360x640 at 25 FPS.
     private static var faceRequest: [String: Any] {
         #if os(watchOS)
         return ["face_format": "jpeg"]

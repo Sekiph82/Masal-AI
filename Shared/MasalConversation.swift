@@ -13,14 +13,13 @@ import WatchKit
     @Published private(set) var phase: Phase = .inactive
     @Published private(set) var fault = ""
     @Published private(set) var expression = "neutral"
-    /// iPhone only: the server's talking-face video for the reply now playing.
-    @Published private(set) var talkingVideo: URL?
-    /// Seconds of reply audio played so far, the clock the talking video follows.
+    /// Seconds of reply audio played so far, the clock the talking face follows.
     var speechElapsed: Double? { audio.elapsed }
-    /// Apple Watch: the talking face as JPEG frames, and their rate.
+    /// The DH_live talking face as JPEG frames, arriving from the server while the reply plays.
     private(set) var talkingFrames: [Data] = []
-    private(set) var talkingFps = 12.5
+    private(set) var talkingFps = 25.0
     private(set) var talkingID = UUID()
+    private var talkingFetch: Task<Void, Never>?
     private let audio = MasalVoiceAudio()
     private let generation = MasalReplyGeneration()
     #if os(iOS)
@@ -226,18 +225,14 @@ import WatchKit
         }.sorted { $0.start < $1.start }
         cueIndex = 0
         lastCueClock = 0
-        talkingVideo = Self.storeTalkingVideo(reply.faceMovie)
-        talkingFrames = (reply.faceFrames ?? []).prefix(750).compactMap { Data(base64Encoded: $0) }
-        talkingFps = min(30, max(1, reply.faceFramesFps ?? 12.5))
-        talkingID = UUID()
+        startTalkingFace(reply.faceStream, ticket: ticket)
         let action = allowDeviceAction ? reply.action : nil
         do {
             try audio.play(bytes) { [weak self] in
                 guard let self, self.active, self.generation.owns(ticket) else { return }
                 self.audioRelease = Date().addingTimeInterval(0.15)
                 self.cues.removeAll()
-                self.talkingVideo = nil
-                self.talkingFrames = []
+                self.stopTalkingFace()
                 self.changePhase(.listening)
                 if let action { self.perform(action, ticket: ticket) }
             }
@@ -324,25 +319,38 @@ import WatchKit
         audio.stopSpeech()
         audio.stopEffect()
         cues.removeAll()
-        talkingVideo = nil
+        stopTalkingFace()
+    }
+
+    private func stopTalkingFace() {
+        talkingFetch?.cancel()
+        talkingFetch = nil
         talkingFrames = []
     }
 
-    private static func storeTalkingVideo(_ data: Data?) -> URL? {
-        #if os(iOS)
-        guard let data else { return nil }
-        // A fresh name per reply so AVPlayer never reuses a cached earlier video.
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("masal-face", isDirectory: true)
-        try? FileManager.default.removeItem(at: folder)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appendingPathComponent(UUID().uuidString + ".mp4")
-            try data.write(to: url, options: .completeFileProtection)
-            return url
-        } catch { return nil }
-        #else
-        return nil // watchOS cannot decode MP4 frames; it keeps the photo lip animation
-        #endif
+    /// Pulls new face frames every 0.2 s while this reply plays; the face shows the newest
+    /// frame not later than the audio clock, so a slow network only holds the last frame.
+    private func startTalkingFace(_ stream: MasalVoiceReply.FaceStream?, ticket: UInt64) {
+        stopTalkingFace()
+        talkingID = UUID()
+        guard let stream, let transport, stream.fps > 0, stream.fps <= 30,
+              stream.frames > 0, stream.frames <= 1500 else { return }
+        talkingFps = stream.fps
+        talkingFetch = Task { [weak self] in
+            var next = 0
+            while !Task.isCancelled {
+                guard let batch = try? await transport.face(stream.id, from: next) else {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    continue
+                }
+                guard let self, !Task.isCancelled, self.generation.owns(ticket) else { return }
+                let frames = batch.frames.compactMap { Data(base64Encoded: $0) }
+                self.talkingFrames.append(contentsOf: frames)
+                next += frames.count
+                if batch.done && frames.isEmpty || next >= stream.frames { return }
+                if frames.count < 40 { try? await Task.sleep(for: .milliseconds(200)) }
+            }
+        }
     }
 
     /// The face starts an expression clip's own sound; ignored while closed or speaking.

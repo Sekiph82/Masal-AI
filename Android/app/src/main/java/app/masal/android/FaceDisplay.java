@@ -42,10 +42,11 @@ final class FaceDisplay extends FrameLayout {
     private List<Cue> cues = new ArrayList<>();
     private MediaPlayer speech;
     private String expression = "neutral";
-    /** Server-rendered DH_live talking face (silent), kept in step with the reply audio. */
-    private MediaPlayer talking;
-    private boolean talkingStarted;
-    private long talkingSeekAt;
+    /** Server-rendered DH_live talking face: JPEG frames that keep arriving while the reply plays. */
+    private final List<byte[]> talking = new ArrayList<>();
+    private double talkingFps = 25;
+    private int talkingShown = -1;
+    private android.graphics.Bitmap talkingPicture;
 
     FaceDisplay(Context context) {
         super(context);
@@ -61,12 +62,11 @@ final class FaceDisplay extends FrameLayout {
             }
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) {}
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) {
-                stopTalking();
                 stopMotion();
                 if (surface != null) { surface.release(); surface = null; }
                 return true;
             }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { syncTalking(); }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) {}
         });
         setContentDescription("Masal. Ayarlar için uzun bas.");
     }
@@ -161,66 +161,33 @@ final class FaceDisplay extends FrameLayout {
         parsed.sort(Comparator.comparingDouble(c -> c.start));
         cues = parsed;
         portrait.invalidate();
-        if (reply.faceVideo != null) startTalking(reply.faceVideo);
+        talkingFps = reply.faceStream != null ? reply.faceStream.fps : 25;
     }
 
-    /** Plays the talking-face MP4 over the photo; the photo's lip warp shows until its first frame. */
-    private void startTalking(byte[] video) {
-        stopTalking();
-        if (surface == null) return;
-        try {
-            java.io.File file = new java.io.File(getContext().getCacheDir(), "speech-face.mp4");
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) { out.write(video); }
-            MediaPlayer p = new MediaPlayer();
-            talking = p;
-            talkingStarted = false;
-            p.setSurface(surface);
-            p.setVolume(0f, 0f); // the reply audio is played by the voice player
-            p.setDataSource(file.getAbsolutePath());
-            p.setOnPreparedListener(current -> {
-                if (talking != current || speech == null) return;
-                current.seekTo(speech.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST);
-                current.start();
-                talkingStarted = true;
-                talkingSeekAt = android.os.SystemClock.uptimeMillis();
-            });
-            p.setOnInfoListener((current, what, extra) -> {
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && talking == current) motion.setAlpha(1f);
-                return false;
-            });
-            // The video ends with the audio; hold its last frame until the reply finishes.
-            p.setOnErrorListener((current, what, extra) -> {
-                if (talking == current) { stopTalking(); portrait.invalidate(); }
-                return true;
-            });
-            p.prepareAsync();
-        } catch (Exception e) {
-            stopTalking();
-        }
-    }
-
-    /** Runs on every new video frame: re-align the face to the voice if they drift apart. */
-    private void syncTalking() {
-        MediaPlayer p = talking, voice = speech;
-        long now = android.os.SystemClock.uptimeMillis();
-        if (p == null || voice == null || !talkingStarted || now - talkingSeekAt < 500) return;
-        try {
-            int drift = p.getCurrentPosition() - voice.getCurrentPosition();
-            if (p.isPlaying() && Math.abs(drift) > 120) {
-                talkingSeekAt = now;
-                p.seekTo(voice.getCurrentPosition(), MediaPlayer.SEEK_CLOSEST);
-            }
-        } catch (IllegalStateException ignored) { }
+    /** Appends newly fetched face frames (UI thread). */
+    void addTalkingFrames(List<byte[]> frames) {
+        if (speech != null) talking.addAll(frames);
     }
 
     private void stopTalking() {
-        talkingStarted = false;
-        if (talking != null) {
-            MediaPlayer p = talking;
-            talking = null;
-            p.release();
-            motion.setAlpha(0f);
+        talking.clear();
+        talkingShown = -1;
+        if (talkingPicture != null) { talkingPicture.recycle(); talkingPicture = null; }
+    }
+
+    /** The newest received frame not later than the audio clock, decoded once. */
+    private android.graphics.Bitmap talkingFrame(double seconds) {
+        if (talking.isEmpty()) return null;
+        int index = (int) Math.min(talking.size() - 1, Math.max(0, Math.floor(seconds * talkingFps)));
+        if (index != talkingShown) {
+            byte[] jpeg = talking.get(index);
+            android.graphics.Bitmap next = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
+            if (next == null) return talkingPicture;
+            if (talkingPicture != null) talkingPicture.recycle();
+            talkingPicture = next;
+            talkingShown = index;
         }
+        return talkingPicture;
     }
 
     void stopSpeech() {
@@ -382,8 +349,11 @@ final class FaceDisplay extends FrameLayout {
                 catch (IllegalStateException ignored) {}
             }
             float q = mouth[0], width = mouth[1];
+            android.graphics.Bitmap face = speech != null ? talkingFrame(t) : null;
             if (speech == null) {
                 canvas.drawBitmap(base, null, rect, paint);
+            } else if (face != null) {
+                canvas.drawBitmap(face, null, rect, paint); // DH_live frame on the audio clock
             } else {
                 drawSpeaking(canvas, left, top, side, q, width, t);
             }
