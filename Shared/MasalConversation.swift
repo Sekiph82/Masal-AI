@@ -17,6 +17,10 @@ import WatchKit
     @Published private(set) var talkingVideo: URL?
     /// Seconds of reply audio played so far, the clock the talking video follows.
     var speechElapsed: Double? { audio.elapsed }
+    /// Apple Watch: the talking face as JPEG frames, and their rate.
+    private(set) var talkingFrames: [Data] = []
+    private(set) var talkingFps = 12.5
+    private(set) var talkingID = UUID()
     private let audio = MasalVoiceAudio()
     private let generation = MasalReplyGeneration()
     #if os(iOS)
@@ -223,6 +227,9 @@ import WatchKit
         cueIndex = 0
         lastCueClock = 0
         talkingVideo = Self.storeTalkingVideo(reply.faceMovie)
+        talkingFrames = (reply.faceFrames ?? []).prefix(750).compactMap { Data(base64Encoded: $0) }
+        talkingFps = min(30, max(1, reply.faceFramesFps ?? 12.5))
+        talkingID = UUID()
         let action = allowDeviceAction ? reply.action : nil
         do {
             try audio.play(bytes) { [weak self] in
@@ -230,6 +237,7 @@ import WatchKit
                 self.audioRelease = Date().addingTimeInterval(0.15)
                 self.cues.removeAll()
                 self.talkingVideo = nil
+                self.talkingFrames = []
                 self.changePhase(.listening)
                 if let action { self.perform(action, ticket: ticket) }
             }
@@ -317,6 +325,7 @@ import WatchKit
         audio.stopEffect()
         cues.removeAll()
         talkingVideo = nil
+        talkingFrames = []
     }
 
     private static func storeTalkingVideo(_ data: Data?) -> URL? {

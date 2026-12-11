@@ -58,6 +58,18 @@ import ContactsUI
         return picture
     }
 
+    private var talkingKey: (UUID, Int)?
+    private var talkingPicture: UIImage?
+
+    /// One decoded frame of the server's talking face (Apple Watch), cached while it is shown.
+    func talking(_ frames: [Data], id: UUID, index: Int) -> UIImage? {
+        guard frames.indices.contains(index) else { return nil }
+        if let key = talkingKey, key.0 == id, key.1 == index { return talkingPicture }
+        talkingKey = (id, index)
+        talkingPicture = UIImage(data: frames[index])
+        return talkingPicture
+    }
+
     /// The clip's own sound (24 kHz mono WAV staged beside its frames).
     func sound(_ clip: String) -> Data? {
         guard validClips.contains(clip) else { return nil }
@@ -101,7 +113,12 @@ import ContactsUI
                 let x = (canvas.width - side) / 2
                 let y = (canvas.height - tall) / 2
                 let full = CGRect(x: x, y: y, width: side, height: tall)
-                if let picture = visiblePicture(age: age) {
+                if model.phase == .speaking, !model.talkingFrames.isEmpty, let elapsed = model.speechElapsed,
+                   let face = artwork.talking(model.talkingFrames, id: model.talkingID,
+                                              index: min(model.talkingFrames.count - 1, Int(elapsed * model.talkingFps))) {
+                    // Server-rendered DH_live face on the watch, on the reply audio clock.
+                    ctx.draw(Image(uiImage: face), in: full)
+                } else if let picture = visiblePicture(age: age) {
                     if model.phase == .speaking {
                         // Keep portrait and mouth on one transform. Clips have their
                         // own mouth poses and must not underlie live speech.

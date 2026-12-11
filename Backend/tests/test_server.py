@@ -67,6 +67,21 @@ class Flow(unittest.TestCase):
         r = self.app.turn(self.id, b64(voice()))
         self.assertEqual((r['visemes'][0]['shape'], base64.b64decode(r['face_video'])), ('O', b'face'))
 
+    def test_watch_gets_jpeg_frames_instead_of_the_mp4(self):
+        import masal_server
+        reply = {'text': 'x', 'face_video': b64(b'mp4')}
+        self.assertIs(masal_server.for_device(reply, None), reply)
+        self.assertIs(masal_server.for_device({'face_video': None}, 'jpeg')['face_video'], None)
+        original = masal_server.face_frames
+        masal_server.face_frames = lambda mp4: [b64(b'jpg-' + mp4)]
+        try:
+            out = masal_server.for_device(reply, 'jpeg')
+        finally:
+            masal_server.face_frames = original
+        self.assertEqual((out['face_video'], out['face_frames'], out['face_frames_fps']),
+                         (None, [b64(b'jpg-mp4')], masal_server.WATCH_FACE_FPS))
+        self.assertEqual(reply['face_video'], b64(b'mp4'))  # the cached reply is not changed
+
     def test_call_is_exact_and_only_confirmed_in_its_own_session(self):
         self.text = "KARICIM'ı ara."
         r = self.app.turn(self.id,b64(voice()))

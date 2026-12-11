@@ -20,6 +20,9 @@ struct MasalVoiceReply: Decodable {
     let action: DeviceAction?
     /// Silent 25 FPS DH_live talking-face MP4 rendered by the server, if any.
     let faceVideo: String?
+    /// Apple Watch: the same face as small JPEG frames, frame n from n / faceFramesFps seconds.
+    let faceFrames: [String]?
+    let faceFramesFps: Double?
 
     var audio: Data? {
         audioWav.flatMap { Data(base64Encoded: $0) }
@@ -52,15 +55,26 @@ struct MasalVoiceTransport {
     }
 
     func opening() async throws -> MasalVoiceReply {
-        try await write("opening", body: Data("{}".utf8))
+        try await write("opening", body: JSONSerialization.data(withJSONObject: Self.faceRequest))
     }
 
     func turn(wav: Data, generation: UInt64) async throws -> MasalVoiceReply {
         guard wav.count > 44, wav.count <= 640_100 else { throw Failure.invalidAudio }
-        return try await write("turn", body: JSONSerialization.data(withJSONObject: [
+        let fields: [String: Any] = [
             "session": sessionID, "audio_wav": wav.base64EncodedString(), "generation": generation,
             "utc_offset_minutes": TimeZone.current.secondsFromGMT() / 60
-        ]))
+        ]
+        return try await write("turn", body: JSONSerialization.data(
+            withJSONObject: fields.merging(Self.faceRequest) { current, _ in current }))
+    }
+
+    /// watchOS has no MP4 decoder, so the watch asks for JPEG frames instead of the video.
+    private static var faceRequest: [String: Any] {
+        #if os(watchOS)
+        return ["face_format": "jpeg"]
+        #else
+        return [:]
+        #endif
     }
 
     private func write(_ path: String, body: Data) async throws -> MasalVoiceReply {

@@ -394,6 +394,40 @@ class DHLiveFace:
                 return None
 
 
+WATCH_FACE_FPS = 12.5
+
+
+def face_frames(mp4: bytes) -> list[str] | None:
+    """Split a talking-face MP4 into small JPEG frames for Apple Watch (no MP4 decoder there).
+
+    Frame n is shown from n / WATCH_FACE_FPS seconds of the reply audio.
+    """
+    exe = os.environ.get("MASAL_FFMPEG") or shutil.which("ffmpeg")
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory(prefix="masal-watch-") as tmp:
+        source = Path(tmp, "face.mp4")
+        source.write_bytes(mp4)
+        try:
+            subprocess.run([exe, "-v", "error", "-nostdin", "-i", str(source),
+                            "-vf", f"fps={WATCH_FACE_FPS},scale=240:426", "-q:v", "12",
+                            str(Path(tmp, "%04d.jpg"))], check=True, timeout=30, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        files = sorted(Path(tmp).glob("*.jpg"))
+        if not 0 < len(files) <= 60 * WATCH_FACE_FPS:
+            return None
+        return [base64.b64encode(f.read_bytes()).decode("ascii") for f in files]
+
+
+def for_device(reply: dict, face_format: Any) -> dict:
+    """Swap the MP4 for JPEG frames when the device asked for them (Apple Watch)."""
+    if face_format != "jpeg" or not reply.get("face_video"):
+        return reply
+    frames = face_frames(base64.b64decode(reply["face_video"]))
+    return {**reply, "face_video": None, "face_frames": frames, "face_frames_fps": WATCH_FACE_FPS if frames else None}
+
+
 class LocalProjectHandoffs:
     """Write a local task draft. Never start Claude or send the project transcript."""
     def __init__(self, directory: Path):
@@ -800,7 +834,7 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
                 result = avatar.opening() if self.path.endswith("/opening") else avatar.turn(
                     body.get("session"), body.get("audio_wav"), body.get("generation"),
                     body.get("utc_offset_minutes"))
-                self.send_json(200, result)
+                self.send_json(200, for_device(result, body.get("face_format")))
             except (InputError, ValueError, UnicodeError):
                 self.send_json(400, {"error": "invalid input"})
             except (TimeoutError, ProviderError) as e:
