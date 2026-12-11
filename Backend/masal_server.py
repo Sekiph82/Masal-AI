@@ -613,7 +613,13 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
             # Do not print original audio, text, or bearer keys.
             return
 
+        def note(self, status, detail=""):
+            # Content-free access line: path, status, duration and error type only.
+            took = time.monotonic() - getattr(self, "started", time.monotonic())
+            print(f"{datetime.now():%H:%M:%S} {self.path[:20]} {status} {took:.1f}s {detail}".rstrip(), flush=True)
+
         def send_json(self, status, obj):
+            self.note(status, getattr(self, "detail", ""))
             raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             try:
                 self.send_response(status)
@@ -628,6 +634,7 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
                 self.close_connection = True
 
         def do_POST(self):
+            self.started = time.monotonic()
             provided = self.headers.get("Authorization", "").encode("utf-8")
             if not hmac.compare_digest(provided, ("Bearer " + key).encode("utf-8")):
                 self.send_json(401, {"error": "unauthorized"})
@@ -651,7 +658,9 @@ def server(bind, port, key, avatar, cert=None, private_key=None):
                 self.send_json(200, result)
             except (InputError, ValueError, UnicodeError):
                 self.send_json(400, {"error": "invalid input"})
-            except (TimeoutError, ProviderError):
+            except (TimeoutError, ProviderError) as e:
+                cause = e.__cause__
+                self.detail = type(e).__name__ + ": " + str(e)[:60] + (f" <- {type(cause).__name__}" if cause else "")
                 self.send_json(503, {"error": "provider unavailable"})
             finally:
                 slots.release()
