@@ -296,11 +296,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: Kaynak okuması dışında Duix kullanımı, kopyası ve cihaz derlemesi yok.
 
 #### MAS-040 — Duix bağımlılığı olmadan ortak PCM, kare ve iptal sözleşmesini hazırla
-- Status: OPEN
+- Status: DONE
 - Depends: MAS-038, MAS-035, MAS-036
 - Work: 16 kHz mono PCM16, yanıt nesli, parça sırası, ortak PTS, ses ve video sahipliği ile sınırlı tampon sözleşmesini mevcut MASAL test düzenine ekle. Sahte motorla hazırla/başlat/besle/bitir/iptal/yeniden başlatı ayır; gerçek model veya Watch bağlantısı taklit sonuç olarak etiketlensin.
 - Acceptance: Geç veya eski kare/ses atılır, doğal bitiş kesmeden ayrılır, motor hatasında normal yüz/ses yolu korunur. 10 klip, iki onaylı tek göz kırpma ve 12+3 bekleme akışı değişmez. Apple Türkçe ana ve MOSS yalnız yedek kalır. SDK, cihaz paketi veya ücretli çağrı gerekmez.
-- Evidence: -
+- Evidence: 2026-12-11 DONE: Swift 6.2.4 üzerinde altı sentetik grup, 250 tekrar/nesil senaryosu geçti. 12 varlığın hash ve kare sayısı, 6.400 Android / 64 Apple bekleme sırası, 29 Python ve 3 Worker testi geçti. Canlı motor/cihaz yok.
 
 ### Sprint 5.4 — Duix mobil/Watch karşılaştırması ve seçim
 
