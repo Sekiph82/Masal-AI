@@ -1,4 +1,4 @@
-# MASAL Ad Hoc test package (MAS-024): App ID registration only; signing is Xcode automatic signing in ios-adhoc.yml.
+# MASAL Ad Hoc test package (MAS-024): App ID registration only; signing is Xcode automatic signing in watch-build.yml (mode adhoc).
 # Owner approval: MAS-023 (2026-12-11). Ad Hoc only: no TestFlight, no App Store upload, no device install.
 default_platform(:ios)
 
