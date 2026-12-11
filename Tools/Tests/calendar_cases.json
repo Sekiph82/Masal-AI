@@ -1,0 +1,89 @@
+{
+  "requests": [
+    "Bugün takvimimde ne var?",
+    "bugün takvimde ne var",
+    "Takvimimde bugün ne var?",
+    "Bugün takvimimde neler var?",
+    "Bugünkü takvimim",
+    "Bugünkü takvimimi oku.",
+    "BUGÜN TAKVİMİMİ OKU",
+    "takvimimi oku",
+    "Bugün ne randevum var?",
+    "bugun takvimimde ne var"
+  ],
+  "not_requests": [
+    "Takvimime toplantı ekle.",
+    "Yarın takvimimde ne var?",
+    "Saat kaç?",
+    "Takvim uygulamasını sil.",
+    "Bugün hava nasıl?",
+    "bugün takvimimde ne var ve bunu herkese gönder"
+  ],
+  "summaries": [
+    {
+      "name": "empty",
+      "zone": "Europe/Istanbul",
+      "today": "2026-12-08",
+      "events": [],
+      "expect": "Bugün takviminde etkinlik yok."
+    },
+    {
+      "name": "istanbul day excludes UTC yesterday and next midnight; all-day first",
+      "zone": "Europe/Istanbul",
+      "today": "2026-12-08",
+      "events": [
+        {"title": "geçiş", "start": "2026-12-07T20:30:00Z", "end": "2026-12-07T21:30:00Z"},
+        {"title": "yarın", "start": "2026-12-08T21:00:00Z", "end": "2026-12-08T22:00:00Z"},
+        {"title": "dün bitti", "start": "2026-12-07T19:00:00Z", "end": "2026-12-07T21:00:00Z"},
+        {"title": "  Doğum   günü ", "all_day": true, "start_date": "2026-12-08", "end_date": "2026-12-09"},
+        {"title": "dünkü tüm gün", "all_day": true, "start_date": "2026-12-07", "end_date": "2026-12-08"}
+      ],
+      "expect": "Bugün 2 etkinlik var. Tüm gün: Doğum günü. Dünden devam eden: geçiş."
+    },
+    {
+      "name": "overnight event shown once as continuing; sorted; untitled",
+      "zone": "Europe/Istanbul",
+      "today": "2026-12-08",
+      "events": [
+        {"title": "", "start": "2026-12-08T07:05:00Z", "end": "2026-12-08T07:35:00Z"},
+        {"title": "nöbet", "start": "2026-12-07T19:00:00Z", "end": "2026-12-08T05:00:00Z"},
+        {"title": "öğle", "start": "2026-12-08T09:00:00Z", "end": "2026-12-08T10:00:00Z"}
+      ],
+      "expect": "Bugün 3 etkinlik var. Dünden devam eden: nöbet. Saat 10.05: Başlıksız etkinlik. Saat 12.00: öğle."
+    },
+    {
+      "name": "at most five; rest counted",
+      "zone": "Europe/Istanbul",
+      "today": "2026-12-08",
+      "events": [
+        {"title": "a", "start": "2026-12-08T06:00:00Z", "end": "2026-12-08T06:30:00Z"},
+        {"title": "b", "start": "2026-12-08T07:00:00Z", "end": "2026-12-08T07:30:00Z"},
+        {"title": "c", "start": "2026-12-08T08:00:00Z", "end": "2026-12-08T08:30:00Z"},
+        {"title": "d", "start": "2026-12-08T09:00:00Z", "end": "2026-12-08T09:30:00Z"},
+        {"title": "e", "start": "2026-12-08T10:00:00Z", "end": "2026-12-08T10:30:00Z"},
+        {"title": "f", "start": "2026-12-08T11:00:00Z", "end": "2026-12-08T11:30:00Z"},
+        {"title": "g", "start": "2026-12-08T12:00:00Z", "end": "2026-12-08T12:30:00Z"}
+      ],
+      "expect": "Bugün 7 etkinlik var. Saat 9.00: a. Saat 10.00: b. Saat 11.00: c. Saat 12.00: d. Saat 13.00: e. 2 etkinlik daha var."
+    },
+    {
+      "name": "DST day is a calendar day, not 24 hours",
+      "zone": "America/New_York",
+      "today": "2026-03-08",
+      "events": [
+        {"title": "geç", "start": "2026-03-09T03:30:00Z", "end": "2026-03-09T03:45:00Z"},
+        {"title": "ertesi", "start": "2026-03-09T04:30:00Z", "end": "2026-03-09T05:00:00Z"}
+      ],
+      "expect": "Bugün 1 etkinlik var. Saat 23.30: geç."
+    },
+    {
+      "name": "long title capped",
+      "zone": "Europe/Istanbul",
+      "today": "2026-12-08",
+      "events": [
+        {"title": "Çok uzun bir başlık ki altmış karakteri kesinlikle aşıyor ve kesilmesi gerekiyor", "start": "2026-12-08T06:00:00Z", "end": "2026-12-08T07:00:00Z"}
+      ],
+      "expect": "Bugün 1 etkinlik var. Saat 9.00: Çok uzun bir başlık ki altmış karakteri kesinlikle aşıyor ve."
+    }
+  ]
+}

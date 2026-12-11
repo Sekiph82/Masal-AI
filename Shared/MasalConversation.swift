@@ -18,6 +18,7 @@ import WatchKit
     #if os(iOS)
     private var neuralVAD: MasalLocalVAD?
     private let cloudPreview = MasalCloudVoicePreview.enabled ? MasalCloudVoicePreview() : nil
+    private let calendarReader = MasalCalendarReader()
     #endif
     private var microphone = MasalSpeechGate()
     private var transport: MasalVoiceTransport?
@@ -142,7 +143,12 @@ import WatchKit
                         guard self.active, self.generation.owns(ticket) else { return }
                         let id = self.audio.beginQueuedReply()
                         try await preview.streamReply(to: wav, endpoint: transport.endpoint,
-                                                      credential: transport.credential, revision: ticket) { [weak self] bytes, label in
+                                                      credential: transport.credential, revision: ticket,
+                                                      localReply: { [weak self] text in
+                            // Calendar text stays on the phone: answered before any cloud request.
+                            guard MasalLocalCalendar.isRequest(text), let self else { return nil }
+                            return await self.calendarReader.today()
+                        }) { [weak self] bytes, label in
                             guard let self, self.active, self.generation.owns(ticket) else { throw CancellationError() }
                             try await self.audio.enqueueQueued(bytes, id: id)
                             try Task.checkCancellation()
@@ -222,6 +228,10 @@ import WatchKit
     }
 
     private func perform(_ action: MasalVoiceReply.DeviceAction, ticket: UInt64) {
+        if action.type == "local_calendar_today" {
+            speakCalendar(ticket: ticket)
+            return
+        }
         guard active, generation.owns(ticket), action.type == "dial_contact", let alias = action.alias, alias == "karıcım" else { return }
         guard let url = configuration?.phoneURL(alias: alias) else {
             fail("Karıcım için bir numara seçilmemiş.", stop: false)
@@ -235,6 +245,34 @@ import WatchKit
         }
         #else
         WKApplication.shared().openSystemURL(url)
+        #endif
+    }
+
+    /// Reads today's events on this iPhone and speaks them with the local Turkish voice.
+    private func speakCalendar(ticket: UInt64) {
+        guard active, generation.owns(ticket) else { return }
+        #if os(iOS)
+        changePhase(.thinking)
+        incoming = Task { [weak self] in
+            guard let self else { return }
+            let text = await self.calendarReader.today()
+            guard !Task.isCancelled, self.active, self.generation.owns(ticket) else { return }
+            do {
+                let wav = try await MasalCloudVoicePreview.localSpeech(text)
+                guard !Task.isCancelled, self.active, self.generation.owns(ticket) else { return }
+                try self.audio.play(wav) { [weak self] in
+                    guard let self, self.active, self.generation.owns(ticket) else { return }
+                    self.audioRelease = Date().addingTimeInterval(0.15)
+                    self.changePhase(.listening)
+                }
+                self.changePhase(.speaking)
+            } catch {
+                guard self.active, self.generation.owns(ticket) else { return }
+                self.fail(text, stop: false)
+            }
+        }
+        #else
+        fail(MasalLocalCalendar.phoneOnly, stop: false)
         #endif
     }
 

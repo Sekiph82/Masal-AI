@@ -58,8 +58,23 @@ CLOCK_QUESTIONS = frozenset(("saat kaç", "saat kac", "saati göster", "saati go
                             "saati söyle", "saati soyle", "şu an saat kaç", "su an saat kac"))
 
 
+# Exact phrases only; the same folded list lives in the phone apps (MasalLocalCalendar.swift,
+# CalendarDay.java) and Tools/Tests/calendar_cases.json. Calendar rows never reach this server.
+CALENDAR_REQUESTS = frozenset((
+    "bugun takvimimde ne var", "bugun takvimde ne var", "takvimimde bugun ne var",
+    "bugun takvimimde neler var", "bugunku takvimim", "bugunku takvimimi oku",
+    "bugun takvimimi oku", "takvimimi oku", "bugun ne randevum var"))
+_FOLD = str.maketrans("çğıöşüâîû", "cgiosuaiu")
+
+
+def fold_command(utterance: str) -> str:
+    """Turkish-lowercase, drop diacritics and punctuation, collapse spaces."""
+    lowered = turkish_lower(utterance).translate(_FOLD)
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", lowered).split())
+
+
 def parse_local_command(utterance: str) -> tuple[str, str]:
-    """Return the normalized speech and its stateless clock/call/confirm class."""
+    """Return the normalized speech and its stateless clock/call/confirm/calendar class."""
     lowered = turkish_lower(utterance)
     spoken = lowered.strip(" .?!")
     if CALL_ALIAS.fullmatch(lowered.strip()):
@@ -68,6 +83,8 @@ def parse_local_command(utterance: str) -> tuple[str, str]:
         return spoken, "confirm"
     if " ".join(spoken.split()) in CLOCK_QUESTIONS:
         return spoken, "clock"
+    if fold_command(utterance) in CALENDAR_REQUESTS:
+        return spoken, "calendar"
     return spoken, "none"
 
 
@@ -430,6 +447,10 @@ class Avatar:
             if utc_offset_minutes is not None:
                 now = now.astimezone(timezone(timedelta(minutes=utc_offset_minutes)))
             reply = self._voice(clock_reply(now), "neutral")
+            return reply if current() else blank
+        if command_class == "calendar":
+            # The phone reads and speaks today's events itself; nothing goes to an AI provider.
+            reply = self._voice("Takvimine bakıyorum.", "neutral", {"type": "local_calendar_today"})
             return reply if current() else blank
         direct=re.match(r"^(?:claude|klod)(?: code)? için[ ,:]+(.+)", utterance, re.I)
         routes = self.handoffs or self.channels

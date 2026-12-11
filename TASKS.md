@@ -149,11 +149,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-08 DONE: Okuma-only Nightscout tasarımı; kaynak, birim, zaman, bağlantı ve veri yok/eskilik sözleşmesi iki sentetik testle sınandı. Gerçek kayıt, hesap veya doz işlevi yok.
 
 #### MAS-019 — İzinli takvim okumasını telefona bağla
-- Status: OPEN
+- Status: BLOCKED
 - Depends: MAS-017
 - Work: Onaydan sonra iPhone'da EventKit, Android'de yalnız READ_CALENDAR ile bugünkü etkinlikleri cihazdan oku. Dar kapsamlı tarih filtresi ve yapay zekâya gitmeden yerel Türkçe ses. Üçüncü taraf verisini loglama, oluşturma/değiştirme yapma.
 - Acceptance: Açılma koşulu: iOS'un geniş okuma izni ve Android'in okuma izni için açık kullanıcı kararı. Gerçek cihazda izin reddi, seçilen takvim ve yapay zekâya aktarılmama doğrulanır.
-- Evidence: Tasarım MAS-017; canlı erişim onayı henüz yok. | 2026-12-11 OPEN: Sahip onayı (sohbet): iPhone EventKit tam okuma ve Android READ_CALENDAR. Yalnız bugünün etkinlikleri, cihazda okunur, yapay zekâya gitmez, oluşturma/değiştirme yok.
+- Evidence: Tasarım MAS-017; canlı erişim onayı henüz yok. | 2026-12-11 OPEN: Sahip onayı (sohbet): iPhone EventKit tam okuma ve Android READ_CALENDAR. Yalnız bugünün etkinlikleri, cihazda okunur, yapay zekâya gitmez, oluşturma/değiştirme yok. | 2026-12-11 BLOCKED: Kod tamam: sunucu kesin niyette yalnız local_calendar_today eylemi döner (AI çağrısı yok); iPhone önizleme yolu niyeti buluttan önce yanıtlar; iPhone EventKit/Android Instances yalnız başlık+saat, bugün, görünür takvimler; varsayılan kapalı ayar, ret/boş/hata ayrı Türkçe cümle, yerel TTS, saat yalnız uyarı. Kanıt: check_calendar_bridge (Java 6 özet, 16 niyet, sunucu/Java/Swift listeleri aynı, WRITE yok), Backend 31/31, Android kaynakları android-37 jar ile javac. Swift derlenmedi (Windows). Açılma koşulu: imzalı paketle (MAS-023/024) gerçek iPhone ve Android'de izin ver/ret, sesli okuma ve sunucuya veri gitmediği kontrolü; macOS'ta check_calendar_bridge.sh.
 
 #### MAS-020 — Loop okuma kaynağını kullanıcı onayıyla bağla
 - Status: OPEN

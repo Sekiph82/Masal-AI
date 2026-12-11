@@ -266,6 +266,9 @@ import ContactsUI
     @State private var credential = ""
     @State private var spouse = ""
     @State private var sendToWatch = false
+    #if os(iOS)
+    @AppStorage(MasalLocalCalendar.enabledKey) private var calendarEnabled = false
+    #endif
     @State private var fault = ""
     #if os(iOS)
     @State private var chooseSpouse = false
@@ -295,6 +298,11 @@ import ContactsUI
                         .font(.caption)
                 }
                 #if os(iOS)
+                Section("Takvim") {
+                    Toggle("Bugünkü takvimi sesli oku", isOn: $calendarEnabled)
+                    Text("Kapalıyken takvime erişilmez. Açıkken yalnız bugünün başlık ve saatleri bu telefonda okunur; sunucuya gönderilmez. iOS, okuma için tam takvim erişimi ister; Masal takvime yazmaz.")
+                        .font(.caption)
+                }
                 Section("Apple Watch") {
                     Toggle("Ayarları eşleşmiş saate gönder", isOn: $sendToWatch)
                     if !store.syncMessage.isEmpty { Text(store.syncMessage).font(.caption) }

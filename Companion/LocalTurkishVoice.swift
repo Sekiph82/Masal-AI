@@ -114,10 +114,19 @@ import WhisperKit
         return MasalWAV.encode(pcm[...])
     }
 
+    /// Apple Turkish voice for device-local answers (calendar); no network.
+    static func localSpeech(_ text: String) async throws -> Data { try await synthesize(text) }
+
     func streamReply(to wav: Data, endpoint: URL, credential: String, revision: UInt64,
+                     localReply: @MainActor (String) async -> String? = { _ in nil },
                      onAudio: @MainActor (Data, String) async throws -> Void) async throws {
         try Task.checkCancellation()
         let text = try await local.transcribe(wav)
+        if let answer = await localReply(text) {
+            try Task.checkCancellation()
+            try await onAudio(try await renderSpeech(answer), "neutral")
+            return
+        }
         var request = URLRequest(url: endpoint.appendingPathComponent("v2").appendingPathComponent("reply"))
         request.httpMethod = "POST"
         request.timeoutInterval = 45

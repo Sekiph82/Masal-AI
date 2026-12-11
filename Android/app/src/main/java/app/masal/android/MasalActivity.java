@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.media.AudioAttributes;
@@ -19,6 +20,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.ContactsContract;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -27,18 +30,22 @@ import android.view.inputmethod.EditorInfo;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 import org.json.JSONObject;
+import java.time.ZoneId;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class MasalActivity extends Activity {
-    private static final int ASK_MIC = 9, PICK_CONTACT = 10;
+    private static final int ASK_MIC = 9, PICK_CONTACT = 10, ASK_CALENDAR = 11;
+    private static final String CALENDAR_ENABLED = "calendar_enabled";
     private final ExecutorService microphone = Executors.newSingleThreadExecutor();
     private final ExecutorService api = Executors.newFixedThreadPool(2);
     private final ExecutorService cancels = Executors.newSingleThreadExecutor();
@@ -65,6 +72,11 @@ public final class MasalActivity extends Activity {
     private volatile boolean speaking;
     private boolean resumed, prompted, didWarnSetup, manualMute, opened;
     private AlertDialog settingsDialog;
+    private SharedPreferences features;
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private String localUtterance;
+    private int pendingCalendar; // 0 none, 1 granted, 2 denied: handled after the permission dialog resumes us
     private EditText contactField;
 
     @Override public void onCreate(Bundle state) {
@@ -75,6 +87,18 @@ public final class MasalActivity extends Activity {
             .setOnAudioFocusChangeListener(this::onFocusChange, ui)
             .build();
         setup = new PrivateSetup(this);
+        features = getSharedPreferences("masal_features", MODE_PRIVATE);
+        tts = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS || tts == null) return;
+            int lang = tts.setLanguage(new Locale("tr", "TR"));
+            ttsReady = lang != TextToSpeech.LANG_MISSING_DATA && lang != TextToSpeech.LANG_NOT_SUPPORTED;
+            tts.setAudioAttributes(voiceAttributes);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { ui.post(() -> localSpeechEnded(id)); }
+                @Override public void onError(String id) { ui.post(() -> localSpeechEnded(id)); }
+            });
+        });
         try { settings = setup.load(); } catch (Exception ignored) { settings = null; }
         face = new FaceDisplay(this);
         setContentView(face);
@@ -100,6 +124,15 @@ public final class MasalActivity extends Activity {
             didWarnSetup = true;
             showSettings(false);
         } else startForeground();
+        if (pendingCalendar != 0) {
+            boolean granted = pendingCalendar == 1;
+            pendingCalendar = 0;
+            ui.post(() -> {
+                if (!resumed) return;
+                long t = turns.next();
+                if (granted) readCalendar(t); else speakLocal(CalendarDay.DENIED, t);
+            });
+        }
     }
 
     @Override protected void onPause() {
@@ -114,6 +147,7 @@ public final class MasalActivity extends Activity {
         microphone.shutdownNow();
         api.shutdownNow();
         cancels.shutdown();
+        if (tts != null) { tts.shutdown(); tts = null; }
         ui.removeCallbacksAndMessages(null);
         face.release();
         super.onDestroy();
@@ -149,6 +183,8 @@ public final class MasalActivity extends Activity {
             ui.post(this::startForeground);
         } else if (code == ASK_MIC) {
             face.setContentDescription("Masal. Mikrofon izni yok. Yeniden denemek için dokun.");
+        } else if (code == ASK_CALENDAR) {
+            pendingCalendar = result.length > 0 && result[0] == PackageManager.PERMISSION_GRANTED ? 1 : 2;
         }
     }
 
@@ -288,6 +324,8 @@ public final class MasalActivity extends Activity {
                 stopSound();
                 if (isDial(reply.action) && resumed) {
                     dialPinned(ticket);
+                } else if (isCalendar(reply.action) && resumed && !greeting) {
+                    calendarToday(ticket);
                 } else {
                     String gesture = greeting ? "smile_wink" : FaceDisplay.expressionClip(reply.expression);
                     if (gesture == null) showListening();
@@ -326,6 +364,7 @@ public final class MasalActivity extends Activity {
 
     private void stopSound() {
         speaking = false;
+        if (localUtterance != null && tts != null) { localUtterance = null; tts.stop(); }
         face.stopSpeech();
         if (output != null) {
             MediaPlayer p = output;
@@ -390,6 +429,50 @@ public final class MasalActivity extends Activity {
                 && "karıcım".equals(act.optString("alias"));
     }
 
+    private static boolean isCalendar(JSONObject act) {
+        return act != null && "local_calendar_today".equals(act.optString("type"));
+    }
+
+    private boolean calendarEnabled() {
+        return features.getBoolean(CALENDAR_ENABLED, false);
+    }
+
+    /** Phone-only: today's titles and times are read here and spoken here; nothing is sent. */
+    private void calendarToday(long ticket) {
+        if (!resumed || !turns.owns(ticket)) return;
+        if (!calendarEnabled()) { speakLocal(CalendarDay.DISABLED, ticket); return; }
+        if (checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, ASK_CALENDAR);
+            return;
+        }
+        readCalendar(ticket);
+    }
+
+    private void readCalendar(long ticket) {
+        api.submit(() -> {
+            String text = CalendarReader.today(getContentResolver(), ZoneId.systemDefault());
+            ui.post(() -> { if (resumed && turns.owns(ticket)) speakLocal(text, ticket); });
+        });
+    }
+
+    private void speakLocal(String text, long ticket) {
+        stopSound();
+        face.setContentDescription(text);
+        if (!ttsReady || tts == null) { fail(text); return; }
+        String id = "local-" + ticket;
+        localUtterance = id;
+        speaking = true; // the microphone gate treats local speech like a server reply
+        face.showMotion("listening");
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) localSpeechEnded(id);
+    }
+
+    private void localSpeechEnded(String id) {
+        if (!id.equals(localUtterance)) return;
+        localUtterance = null;
+        speaking = false;
+        if (resumed) showListening();
+    }
+
     private void dialPinned(long ticket) {
         if (!resumed || !turns.owns(ticket) || settings == null) return;
         String number = settings.number; // the only number recognized by this action
@@ -434,6 +517,10 @@ public final class MasalActivity extends Activity {
             }
         });
         view.addView(pick);
+        CheckBox calendar = new CheckBox(this);
+        calendar.setText("Takvim okuma: yalnız bugünün başlık ve saatleri, bu telefonda okunur");
+        calendar.setChecked(calendarEnabled());
+        view.addView(calendar);
         AlertDialog dlg = new AlertDialog.Builder(this)
             .setTitle("MASAL özel bağlantı ayarları")
             .setMessage(missingNumber
@@ -459,6 +546,7 @@ public final class MasalActivity extends Activity {
                     token.getText().toString(), pin.getText().toString(), contact.getText().toString());
                 setup.save(next);
                 settings = next;
+                features.edit().putBoolean(CALENDAR_ENABLED, calendar.isChecked()).apply();
                 manualMute = false;
                 dlg.dismiss();
             } catch (IllegalArgumentException e) { server.setError(e.getMessage()); }
