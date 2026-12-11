@@ -16,6 +16,7 @@ import WatchKit
     private let audio = MasalVoiceAudio()
     private let generation = MasalReplyGeneration()
     #if os(iOS)
+    private var neuralVAD: MasalLocalVAD?
     private let cloudPreview = MasalCloudVoicePreview.enabled ? MasalCloudVoicePreview() : nil
     #endif
     private var microphone = MasalSpeechGate()
@@ -62,6 +63,9 @@ import WatchKit
                         return
                     }
                     guard !Task.isCancelled, self.captureID == capture else { return }
+                    let preparedVAD = try? await MasalLocalVAD.prepare()
+                    guard !Task.isCancelled, self.captureID == capture, self.active else { return }
+                    self.neuralVAD = preparedVAD
                     // Experimental text endpoint has no remote opening/TTS route.
                     self.begin(capture, greet: false)
                     return
@@ -78,6 +82,23 @@ import WatchKit
         do {
             try audio.start { [weak self] pcm in
                 guard let self, self.active, self.captureID == capture else { return }
+                #if os(iOS)
+                if let vad = self.neuralVAD {
+                    vad.submit(pcm, deliver: { [weak self] samples, probability in
+                        guard let self, self.active, self.captureID == capture else { return }
+                        self.heard(samples, voiceProbability: probability)
+                    }, restore: { [weak self] samples in
+                        guard let self, self.active, self.captureID == capture else { return }
+                        self.neuralVAD = nil
+                        // Replay queued samples in capture-sized pieces; don't let a backlog
+                        // create one huge energy window that would mask silence.
+                        for start in stride(from: 0, to: samples.count, by: 512) {
+                            self.heard(Array(samples[start..<min(start + 512, samples.count)]))
+                        }
+                    })
+                    return
+                }
+                #endif
                 self.heard(pcm)
             }
         } catch {
@@ -91,8 +112,8 @@ import WatchKit
         }
     }
 
-    private func heard(_ pcm: [Int16]) {
-        switch microphone.accept(pcm, speaking: audio.isPlaying || Date() < audioRelease) {
+    private func heard(_ pcm: [Int16], voiceProbability: Float? = nil) {
+        switch microphone.accept(pcm, speaking: audio.isPlaying || Date() < audioRelease, voiceProbability: voiceProbability) {
         case .none:
             return
         case .began:
@@ -208,6 +229,10 @@ import WatchKit
         permission = nil
         audio.stop()
         transport = nil
+        #if os(iOS)
+        neuralVAD?.stop()
+        neuralVAD = nil
+        #endif
         microphone = MasalSpeechGate()
         fault = ""
         expression = "neutral"

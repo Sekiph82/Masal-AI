@@ -1,6 +1,6 @@
 # MASAL AI — Görev planı
 
-Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücretli API, ses klonlama ve repo içeriğini MASAL'ın doğrudan okuması kapsam dışı. Build workflow'ları manuel kalır. Kullanıcı ayrıca onaylamadan yeni IPA/APK, gerçek arama, canlı proje görevi, harcama veya ağ erişimi açılmaz. Mevcut onaylı medya yeniden üretilmez.
+Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claude API dışındaki ücretli servisler, ses klonlama ve repo içeriğini MASAL'ın doğrudan okuması kapsam dışı. Build workflow'ları manuel kalır. Kullanıcı ayrıca onaylamadan yeni IPA/APK, gerçek arama, canlı proje görevi, harcama veya ağ erişimi açılmaz. Mevcut onaylı medya yeniden üretilmez.
 
 **Çalışma kuralı:** Milestone → sprint → görev sırası önceliktir. Bağımlılıkları tamamlanmış ilk OPEN işi seç; tek seferde bir iş üstlen. Tamamlanma ölçütüne kanıt yoksa DONE yazma. İzin gerekiyorsa OWNER APPROVAL, dış engel varsa BLOCKED yaz ve engeli / açılma koşulunu belirt. Bağımsız sıradaki işe geç. Kabul testi kullanıcıya aitse kod ve canlı test ayrı tutulur. [Çalıştırma kuralları](Docs/TaskQueue.md).
 
@@ -255,3 +255,26 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, ücre
 - Work: Sert harcama ve hız sınırı, parçalı TTS, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
 - Acceptance: Gerçek saatten yeni soru, uygun yeni ses ve video, doğru mimik, kesintide tekrar etmeme. Apple derleme/imza ve sağlayıcıyı canlı açma izinleri korunur.
 - Evidence: -
+
+### Sprint 5.2 — Ücretsiz iPhone ses katmanı
+
+#### MAS-035 — Silero konuşma algılamasını iPhone önizlemesine bağla
+- Status: DONE
+- Depends: MAS-032
+- Work: İzinli mikrofonun yankı azaltılmış 16 kHz PCM akışında Silero'yu yerelde çalıştır. Model durumunu tek sırada tut; konuşmanın başından önce 250 ms sesi koru. Konuşma başlangıcı mevcut yanıtı iptal eder; uygulama kapanınca sırayı at. Model yoksa/hata verirse/geride kalırsa eski enerji algılamasına dön.
+- Acceptance: Kaynak, yerel model sözleşmesi ve yalnız iPhone hedefi doğrulanır. WhisperKit Türkçe STT, Watch ve Android yolu değişmez. Gerçek gürültü ve araya girme ölçümü MAS-037.
+- Evidence: 2026-12-11: Swift sözdizimi, yalnız iPhone paket bağları ve model pinleri kontrol edildi. Core ML cihazda çalıştırılmadı.
+
+#### MAS-036 — Apple Türkçe sesi ana tut, MOSS-TTS-Nano'yu yerel yedek bağla
+- Status: DONE
+- Depends: MAS-032
+- Work: Önce Apple tr-TR ile üret. Apple sesinin üretimi hata verirse ve yerel model hazırsa MOSS'u kullan. İptalde MOSS'u çalıştırma. MOSS tamponunu tek 16 kHz mono PCM/WAV sözleşmesine dönüştür; boş/yarım ses oynatma. Klonlama, bulut TTS ve konuşma sırasında model indirme yok.
+- Acceptance: İki motorun kod yolu ayrı; ana varsayılan Apple; iPhone hedefi iOS 18+; Apple Watch'a TTS paketi bağlanmaz. Gerçek Türkçe okuma ve cihaz gecikmesi MAS-037.
+- Evidence: 2026-12-11: Apple → iptal kontrolü → MOSS sırası statik denetlendi. 29 Python ve 3 Worker regresyon testi geçti; ses cihazda çalıştırılmadı.
+
+#### MAS-037 — Silero ve MOSS'u gerçek iPhone'da doğrula
+- Status: BLOCKED
+- Depends: MAS-035, MAS-036
+- Work: Hazırlanmış modellerle “Karıcım ara”, “Saat kaç?” ve birkaç normal Türkçe cümleyi sessizlik, TV, kendi sesi ve gerçek araya girme koşullarında dene. İlk hecenin korunmasını, yanlış kesmeleri ve eski yanıtın geri gelmemesini ölç. Apple ana sesi, zorlanmış Apple hatasında MOSS çıkışı, model eksikliği ve iptali ayrıştır.
+- Acceptance: İlk sese ve kesmeye kadar geçen süre, Türkçe telaffuz ve kaçan kesmeler kayıt altına alınır. Kullanıcı onayından önce gerçek arama veya imzalı paket yok.
+- Evidence: Açılma koşulu: Xcode 26 ve iOS 18+ test cihazı, yerel Core ML modelleri ve mevcut derleme izin kapısı. Henüz cihaz çalıştırılmadı.

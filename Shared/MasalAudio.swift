@@ -51,16 +51,23 @@ struct MasalSpeechGate {
     private var quiet = 0
     private var active = false
 
-    mutating func accept(_ pcm: [Int16], speaking: Bool) -> Event {
+    mutating func accept(_ pcm: [Int16], speaking: Bool, voiceProbability: Float? = nil) -> Event {
         guard !pcm.isEmpty else { return .none }
         let sum = pcm.reduce(0.0) { total, value in
             let v = Double(value) / 32768.0
             return total + v * v
         }
-        let loud = sqrt(sum / Double(pcm.count)) >= (speaking ? 0.024 : 0.013)
+        let loud: Bool
+        if let voiceProbability {
+            loud = voiceProbability >= (active ? 0.35 : (speaking ? 0.70 : 0.55))
+        } else {
+            loud = sqrt(sum / Double(pcm.count)) >= (speaking ? 0.024 : 0.013)
+        }
         if !active {
             leading.append(contentsOf: pcm)
-            if leading.count > preRoll { leading.removeFirst(leading.count - preRoll) }
+            // Retain the 250 ms *before* a full neural window as well.
+            let historyLimit = preRoll + (voiceProbability == nil ? 0 : pcm.count)
+            if leading.count > historyLimit { leading.removeFirst(leading.count - historyLimit) }
             hot = loud ? hot + pcm.count : 0
             if hot >= 2_080 {
                 active = true

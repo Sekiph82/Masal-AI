@@ -5,9 +5,15 @@
 	};
 	"objectVersion" = 56;
 	"objects" = {
+		"000000000000000000000046" = {"isa" = "XCRemoteSwiftPackageReference"; "repositoryURL" = "https://github.com/FluidInference/FluidAudio"; "requirement" = {"kind" = "revision"; "revision" = "21da845be254c736aa7f02e68e0b5e129f8deb6f";};};
+		"000000000000000000000047" = {"isa" = "XCSwiftPackageProductDependency"; "package" = "000000000000000000000046"; "productName" = "FluidAudio";};
+		"000000000000000000000048" = {"isa" = "PBXBuildFile"; "productRef" = "000000000000000000000047";};
+		"000000000000000000000049" = {"isa" = "XCRemoteSwiftPackageReference"; "repositoryURL" = "https://github.com/soniqo/speech-swift"; "requirement" = {"kind" = "revision"; "revision" = "1318a06ac39b401b565f8877d48408e49c8f0c41";};};
+		"00000000000000000000004A" = {"isa" = "XCSwiftPackageProductDependency"; "package" = "000000000000000000000049"; "productName" = "MossTTSNano";};
+		"00000000000000000000004B" = {"isa" = "PBXBuildFile"; "productRef" = "00000000000000000000004A";};
 		"000000000000000000000041" = {
 			"isa" = "XCRemoteSwiftPackageReference";
-			"repositoryURL" = "https://github.com/argmaxinc/argmax-oss-swift";
+			"repositoryURL" = "https://github.com/argmaxinc/WhisperKit";
 			"requirement" = {"kind" = "exactVersion"; "version" = "1.1.1";};
 		};
 		"000000000000000000000042" = {
@@ -30,7 +36,7 @@
 			"hasScannedForEncodings" = 0;
 			"knownRegions" = ("tr", "Base", "en",);
 			"mainGroup" = "000000000000000000000003";
-			"packageReferences" = ("000000000000000000000041",);
+			"packageReferences" = ("000000000000000000000041", "000000000000000000000046", "000000000000000000000049",);
 			"productRefGroup" = "000000000000000000000008";
 			"projectDirPath" = "";
 			"projectRoot" = "";
@@ -208,7 +214,7 @@
 			"buildRules" = ();
 			"dependencies" = ("000000000000000000000020", );
 			"name" = "MasalInstaller";
-			"packageProductDependencies" = ("000000000000000000000042",);
+			"packageProductDependencies" = ("000000000000000000000042", "000000000000000000000047", "00000000000000000000004A",);
 			"productName" = "Masal";
 			"productReference" = "00000000000000000000001A";
 			"productType" = "com.apple.product-type.application";
@@ -237,7 +243,7 @@
 			"buildSettings" = {
 				"SDKROOT" = "iphoneos";
 				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
-				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "18.0";
 				"PRODUCT_NAME" = "Masal";
 				"PRODUCT_BUNDLE_IDENTIFIER" = "app.masal.ios.prototype";
 				"SKIP_INSTALL" = "NO";
@@ -259,7 +265,7 @@
 			"buildSettings" = {
 				"SDKROOT" = "iphoneos";
 				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
-				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "18.0";
 				"PRODUCT_NAME" = "Masal";
 				"PRODUCT_BUNDLE_IDENTIFIER" = "app.masal.ios.prototype";
 				"SKIP_INSTALL" = "NO";
@@ -285,7 +291,7 @@
 		"00000000000000000000001D" = {
 			"isa" = "PBXFrameworksBuildPhase";
 			"buildActionMask" = 2147483647;
-			"files" = ("000000000000000000000043",);
+			"files" = ("000000000000000000000043", "000000000000000000000048", "00000000000000000000004B",);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
 		"00000000000000000000001E" = {

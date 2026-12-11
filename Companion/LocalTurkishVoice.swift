@@ -1,6 +1,9 @@
 // iPhone-only foundation. The watch never loads speech models.
 import AVFAudio
+import CoreML
+import FluidAudio
 import Foundation
+import MossTTSNano
 import WhisperKit
 
 @MainActor final class MasalLocalTurkishVoice {
@@ -59,8 +62,52 @@ import WhisperKit
     enum Failure: Error { case badResponse, empty, unavailableVoice, invalidAudio }
     static let enabled = ProcessInfo.processInfo.arguments.contains("--masal-cloud-preview")
     private let local = MasalLocalTurkishVoice()
+    private var moss: MossTTSNanoModel?
 
     func prepare() async throws { try await local.prepare() }
+
+    // Provisioning is explicit: no downloads or external TTS calls in a turn.
+    private func fallbackModel() throws -> MossTTSNanoModel? {
+        if let moss { return moss }
+        guard let url = MasalLocalModel.path(argument: "--masal-moss-model", resource: "MossNano", suffix: nil)
+        else { return nil }
+        let loaded = try MossTTSNanoModel(modelDirectory: url)
+        moss = loaded
+        return loaded
+    }
+
+    private func renderSpeech(_ text: String) async throws -> Data {
+        do {
+            return try await Self.synthesize(text)
+        } catch {
+            try Task.checkCancellation()
+            if error is CancellationError { throw error }
+            guard let model = try fallbackModel() else { throw error }
+            return try await Self.synthesizeMoss(text, with: model)
+        }
+    }
+
+    private static func synthesizeMoss(_ text: String, with model: MossTTSNanoModel) async throws -> Data {
+        var pcm: [Int16] = []
+        var receivedEnd = false
+        // No reference recording: built-in voice only, no cloning.
+        for try await chunk in model.synthesizeStream(text: text) {
+            try Task.checkCancellation()
+            if chunk.isFinal { receivedEnd = true; break }
+            let mono = chunk.mono
+            guard !mono.isEmpty, mono.count % 3 == 0,
+                  pcm.count + mono.count / 3 <= 45 * 16_000 else { throw Failure.invalidAudio }
+            // 48kHz stereo -> mono -> 16kHz. A simple anti-alias average for each group of 3.
+            for i in stride(from: 0, to: mono.count, by: 3) {
+                let v = (mono[i] + mono[i + 1] + mono[i + 2]) / 3
+                guard v.isFinite else { throw Failure.invalidAudio }
+                pcm.append(Int16((max(-1, min(1, v)) * 32767).rounded()))
+            }
+        }
+        try Task.checkCancellation()
+        guard receivedEnd, !pcm.isEmpty else { throw Failure.invalidAudio }
+        return MasalWAV.encode(pcm[...])
+    }
 
     func reply(to wav: Data, endpoint: URL, credential: String) async throws -> MasalVoiceReply {
         let text = try await local.transcribe(wav)
@@ -92,7 +139,7 @@ import WhisperKit
         guard complete else { throw Failure.badResponse }
         let parsed = Self.message(answer)
         guard !parsed.text.isEmpty else { throw Failure.empty }
-        let speech = try await Self.synthesize(parsed.text)
+        let speech = try await renderSpeech(parsed.text)
         // First wiring only: audio + expression. No fabricated lip timing or video.
         return MasalVoiceReply(text: parsed.text, expression: parsed.expression,
             audioWav: speech.base64EncodedString(), visemes: [], action: nil)
@@ -171,5 +218,92 @@ private final class MasalPreviewNoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
+    }
+}
+
+/// Paths refer to prepared resources inside the app or explicit developer-supplied local assets.
+private enum MasalLocalModel {
+    static func path(argument: String, resource: String, suffix: String?) -> URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: argument), index + 1 < arguments.count,
+           arguments[index + 1].hasPrefix("/") {
+            return URL(fileURLWithPath: arguments[index + 1])
+        }
+        return Bundle.main.url(forResource: resource, withExtension: suffix)
+    }
+}
+
+/// Processes one ordered Silero window at a time. Nothing is uploaded or run on the watch.
+@MainActor final class MasalLocalVAD {
+    private let model: VadManager
+    private var state = VadStreamState.initial()
+    private var pending: [Int16] = []
+    private var inFlight: [Int16] = []
+    private var runner: Task<Void, Never>?
+    private var valid = true
+    private static let window = VadManager.chunkSize
+    private static let backlogLimit = 4 * window
+    private enum Failure: Error { case invalidProbability }
+
+    static func prepare() async throws -> MasalLocalVAD? {
+        guard let url = MasalLocalModel.path(argument: "--masal-silero-model", resource: "silero-vad", suffix: "mlmodelc")
+        else { return nil }
+        let options = MLModelConfiguration()
+        options.computeUnits = .cpuOnly
+        let loaded = try await MLModel.load(contentsOf: url, configuration: options)
+        return MasalLocalVAD(model: VadManager(vadModel: loaded))
+    }
+
+    private init(model: VadManager) { self.model = model }
+
+    func submit(_ pcm: [Int16], deliver: @escaping @MainActor ([Int16], Float?) -> Void,
+                restore: @escaping @MainActor ([Int16]) -> Void) {
+        guard valid else { return }
+        if pending.count + pcm.count > Self.backlogLimit {
+            // Fail over even if inference is still awaiting an OS callback.
+            let outstanding = inFlight + pending + pcm
+            stop()
+            restore(outstanding)
+            return
+        }
+        pending += pcm
+        guard runner == nil, pending.count >= Self.window else { return }
+        runner = Task { [weak self] in
+            guard let self else { return }
+            defer { self.runner = nil }
+            var current: [Int16] = []
+            do {
+                while self.valid && self.pending.count >= Self.window {
+                    current = Array(self.pending.prefix(Self.window))
+                    self.pending.removeFirst(Self.window)
+                    self.inFlight = current
+                    let normalized = current.map { Float($0) / 32768 }
+                    let result = try await self.model.processStreamingChunk(normalized, state: self.state)
+                    try Task.checkCancellation()
+                    guard self.valid else { return }
+                    guard result.probability.isFinite, (0...1).contains(result.probability) else {
+                        throw Failure.invalidProbability
+                    }
+                    self.state = result.state
+                    self.inFlight.removeAll(keepingCapacity: true)
+                    deliver(current, result.probability)
+                    current.removeAll(keepingCapacity: true)
+                }
+            } catch {
+                guard !Task.isCancelled, self.valid else { return }
+                self.valid = false
+                current += self.pending
+                self.pending.removeAll()
+                self.inFlight.removeAll()
+                restore(current)
+            }
+        }
+    }
+
+    func stop() {
+        valid = false
+        pending.removeAll()
+        inFlight.removeAll()
+        runner?.cancel()
     }
 }

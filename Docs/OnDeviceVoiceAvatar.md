@@ -9,3 +9,19 @@ Tek ücretli seçenek Claude Messages API; Cloudflare Free kullanılır, ses ve 
 - `python Tools/prepare_dh_avatars.py`: nötr/dinleme, hafif gülümseme, empatik/endişe ve ciddi için kaynak SHA ve dosya biçimini doğrular. Onaylı 10 klip ve iki göz kırpma değişmez. Açık ağızlı klipler konuşma kaynak seçimine otomatik eklenmez. Mimik profilleri henüz görsel olarak kabul edilmedi.
 - `python Tools/prepare_dh_avatars.py --upstream <DH_live-checkout> --out <private-new-directory>`: yalnız pinlenmiş, değiştirilmemiş DH_live ile yerel iki aşamalı avatar paketi üretir. Önce resmi checkpoint'lerin lisans ve kaynağı doğrulanmalı ve yerelde hazırlanmalı; araç hiçbir model indirmez veya medya yüklemez. Çıktı repo dışındadır. Varsayılan yalnız nötr; diğerleri açık `--profile` ile denenir. MiniMates kullanılmaz.
 - Sonraki kapılar: Nötr kaynak paketi ve Türkçe lip-sync denemesi → iPhone'da akıcı çıktı ve iptal → kilitli iPhone'dan Series 7'ye anlık teslim → ilk ses/görüntü, ağız kapanması/açılması, gözlük ve diş teli, mimik. Kilitli telefon ve saat kabulü doğrulanana kadar hazır sayılmaz. Paketleme ve canlı hizmet açma ayrı onayla.
+
+## Silero ve MOSS: iPhone ses önizlemesi
+
+- Yalnız `--masal-cloud-preview` akışında devreye girer. WhisperKit metne çevirir, Cloudflare'a yine yalnızca metin gider. Apple Watch model yüklemez; Android ve eski Windows akışı değişmez.
+- Önce Apple `tr-TR` sesi denenir. Apple ses üretimi başarısız olursa hazır MOSS yedeği devreye girer. İptal yedeği tetiklemez. MOSS 48 kHz stereo üretir; MASAL ses çıkışına 16 kHz mono WAV verir. Parçalar üretilse de önizleme hâlâ yanıtı bir defada oynatır; canlı Watch akışı MAS-034 kapsamındadır.
+- Silero 256 ms pencereyle çalışır; bu pencere gerçek araya girme gecikmesi değildir. Mevcut yankı azaltma açık kalır. Model yüklenemezse, geçersiz olasılık verirse veya bekleyen veri bir saniyeyi aşarsa enerji algılamasına dönülür. Eşik ve gecikme cihazda ölçülecek; başa 250 ms tampon bırakılır.
+- Bu deneme dalının iPhone deployment target'ı MOSS nedeniyle iOS 18.0; watchOS hedefi 10.0 olarak kalır. SPM ve Core ML doğrulaması için Xcode 26/macOS gerekir. Bu değişiklik paketleme onayı değildir.
+- Modeller depoya eklenmez. Yalnızca test kurulumunda aşağıdaki salt model varlıklarını sabit sürümden indir. Kişisel ses veya yüz bu servislerle paylaşılmaz. Xcode şema argümanlarına kendi uygulama alanında erişilebilir mutlak yolları ver. Paketleme kararı sonrası aynı varlıklar ana bundle'a sırasıyla `silero-vad.mlmodelc` ve `MossNano` dizini olarak alınabilir.
+
+```sh
+hf download FluidInference/silero-vad-coreml --revision b419383c55c110e2c9271fa6ee0ea83d03c70d96 --include 'silero-vad-unified-256ms-v6.2.1.mlmodelc/*' --local-dir ./silero-model
+hf download aufklarer/MOSS-TTS-Nano-100M-CoreML --revision fdef5dc64de5b68b126d6ff726ff32a02a783e42 --include 'GlobalDecoder.mlmodelc/*' 'LocalDecoder.mlmodelc/*' 'CodecDecoder.mlmodelc/*' config.json tokenizer_swift.json LICENSE --local-dir ./moss-model
+```
+
+- Silero modeli: `--masal-silero-model /…/silero-model/silero-vad-unified-256ms-v6.2.1.mlmodelc`. MOSS: `--masal-moss-model /…/moss-model`. Kullanıcı kaydı için encoder gerekmez; klonlama dahil değil.
+- SPM sabitlemeleri: [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/21da845be254c736aa7f02e68e0b5e129f8deb6f), [speech-swift](https://github.com/soniqo/speech-swift/tree/1318a06ac39b401b565f8877d48408e49c8f0c41). Alt bağımlılıklarda çift paket kimliği oluşmasın diye WhisperKit aynı 1.1.1 sürümünde eski canonical giriş adresiyle çözülür.
