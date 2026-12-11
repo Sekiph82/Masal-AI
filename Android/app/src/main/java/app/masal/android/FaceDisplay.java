@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Avatar only: silent V4 clips between replies and the approved neutral frame while speaking. */
+/** Avatar: full-frame V6 clips with their own sound; the V6 neutral photo while speaking. */
 final class FaceDisplay extends FrameLayout {
     private final TextureView motion;
     private final Portrait portrait;
@@ -33,15 +33,12 @@ final class FaceDisplay extends FrameLayout {
     private boolean enabled;
     private boolean idle;
     private boolean clipLoops;
+    private Runnable afterClip;
+    private volatile boolean audible;
     private final IdleGestures idleGestures = new IdleGestures();
-    private final Runnable returnToListening = this::idleListening;
-    private final Runnable playIdleGesture = () -> {
-        if (idle && enabled) {
-            setClip(idleGestures.next(), false);
-            postDelayed(returnToListening, 3000);
-        }
-    };
     private long clipTicket;
+    private static final String SET = "Expressions/V6/";
+    private static final float ASPECT = 720f / 1280f;
     private List<Cue> cues = new ArrayList<>();
     private MediaPlayer speech;
     private String expression = "neutral";
@@ -71,9 +68,18 @@ final class FaceDisplay extends FrameLayout {
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        int side = Math.min(w, h);
-        if (side > 0) motion.setLayoutParams(new LayoutParams(side, side, Gravity.CENTER));
+        RectF f = fit(w, h);
+        if (f.width() > 0) motion.setLayoutParams(new LayoutParams(Math.round(f.width()), Math.round(f.height()), Gravity.CENTER));
     }
+
+    /** The whole 9:16 frame (face and T-shirt print) fitted inside the view. */
+    private static RectF fit(float w, float h) {
+        float fw = Math.min(w, h * ASPECT), fh = fw / ASPECT;
+        return new RectF((w - fw) * .5f, (h - fh) * .5f, (w + fw) * .5f, (h + fh) * .5f);
+    }
+
+    /** True while a reply clip plays its own sound, so the microphone gate treats it like speech. */
+    boolean audible() { return audible; }
 
     void setActive(boolean value) {
         enabled = value;
@@ -81,30 +87,45 @@ final class FaceDisplay extends FrameLayout {
         else { cancelIdle(); stopMotion(); }
     }
 
-    void showMotion(String id) {
+    /** "listening" starts the idle chain; null shows the neutral photo; any other id plays once. */
+    void showMotion(String id) { showMotion(id, null); }
+
+    void showMotion(String id, Runnable done) {
         if ("listening".equals(id)) {
-            if (!idle) { idle = true; idleListening(); }
+            if (!idle) { idle = true; afterClip = null; setClip(idleGestures.next(), false); }
             return;
         }
-        cancelIdle();
+        idle = false;
+        afterClip = done;
         setClip(id, false);
     }
 
     void showWaiting(boolean greeting) {
-        cancelIdle();
-        setClip(greeting ? "speech_ready" : "thinking", true);
-    }
-
-    private void idleListening() {
-        if (!idle || !enabled) return;
-        setClip("listening", true);
-        postDelayed(playIdleGesture, 12000);
+        idle = false;
+        afterClip = null;
+        // The opening has no clip of its own: hold the neutral photo until the greeting plays.
+        setClip(greeting ? null : "thinking", !greeting);
     }
 
     private void cancelIdle() {
         idle = false;
-        removeCallbacks(playIdleGesture);
-        removeCallbacks(returnToListening);
+        afterClip = null;
+    }
+
+    /** Each clip plays to its natural end; idle picks the next one at random, with no timers. */
+    private void clipEnded() {
+        audible = false;
+        if (idle && enabled) {
+            clip = null;
+            setClip(idleGestures.next(), false);
+            return;
+        }
+        Runnable done = afterClip;
+        afterClip = null;
+        clip = null;
+        stopMotion();
+        portrait.invalidate();
+        if (done != null) done.run();
     }
 
     private void setClip(String id, boolean loop) {
@@ -150,6 +171,7 @@ final class FaceDisplay extends FrameLayout {
 
     private void stopMotion() {
         clipTicket++;
+        audible = false;
         motion.setAlpha(0f);
         if (animation != null) {
             animation.release();
@@ -162,12 +184,19 @@ final class FaceDisplay extends FrameLayout {
         if (!enabled || clip == null || speech != null || surface == null) return;
         String id = clip;
         long ticket = clipTicket;
-        try (AssetFileDescriptor fd = getContext().getAssets().openFd("Expressions/V4/" + id + ".mp4")) {
+        try (AssetFileDescriptor fd = getContext().getAssets().openFd(SET + id + ".mp4")) {
             MediaPlayer p = new MediaPlayer();
             animation = p;
             p.setSurface(surface);
-            p.setVolume(0f, 0f);
+            p.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
             p.setLooping(clipLoops);
+            // Idle clips are near-silent; reply clips (laugh, yawn...) raise the microphone gate.
+            audible = !idle;
+            p.setOnCompletionListener(current -> {
+                if (ticket == clipTicket && animation == current) clipEnded();
+            });
             p.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             p.setOnPreparedListener(current -> {
                 if (ticket != clipTicket || animation != current) return;
@@ -193,13 +222,12 @@ final class FaceDisplay extends FrameLayout {
 
     static String expressionClip(String e) {
         switch (e) {
-            case "smile": return "soft_smile";
+            case "smile": return "smile";
             case "joy": return "joy";
             case "surprise": return "surprise";
-            case "serious": return "serious";
-            case "concern": return "concern";
-            case "sad": return "sad";
-            default: return null;
+            case "shy": return "shy";
+            case "sleepy": return "sleepy";
+            default: return null; // concern, sad, serious, neutral: the calm neutral photo
         }
     }
 
@@ -263,25 +291,24 @@ final class FaceDisplay extends FrameLayout {
     }
 
     private final class Portrait extends View {
-        private static final int GRID = 36;
+        private static final int GRID = 36, ROWS = 64;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private final Paint cavityPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path cavity = new Path();
         private final RectF rect = new RectF();
-        private final float[] nodes = new float[(GRID + 1) * (GRID + 1) * 2];
+        private final float[] nodes = new float[(GRID + 1) * (ROWS + 1) * 2];
         private Bitmap base;
         Portrait(Context context) {
             super(context);
-            try (InputStream in = getContext().getAssets().open("Reply/000.jpg")) {
+            try (InputStream in = getContext().getAssets().open(SET + "neutral.jpg")) {
                 base = BitmapFactory.decodeStream(in);
             } catch (Exception ignored) {}
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             if (base == null || motion.getAlpha() > .95f) return;
-            float side = Math.min(getWidth(), getHeight());
-            float left = (getWidth() - side) * .5f, top = (getHeight() - side) * .5f;
-            rect.set(left, top, left + side, top + side);
+            rect.set(fit(getWidth(), getHeight()));
+            float side = rect.width(), left = rect.left, top = rect.top;
             float[] mouth = new float[]{0, 1};
             double t = 0;
             if (speech != null) {
@@ -296,14 +323,17 @@ final class FaceDisplay extends FrameLayout {
             }
             if (speech != null && enabled) postInvalidateOnAnimation();
         }
+        // Geometry of V6 neutral.jpg in fractions of the image width (see V6 manifest "mouth").
+        private static final float CX = .533f, CY = .864f, HALF = .064f, BROW_Y = .608f, BROW_L = .422f, BROW_R = .639f;
+        private static final float K = .9f; // V6 face scale relative to the V4 tuning
+
+        /** side = drawn image width; y runs to side / ASPECT. Only the mouth area moves. */
         private void drawSpeaking(Canvas canvas, float left, float top, float side,
                                   float q, float width, double t) {
-            float cx = .534f, cy = .613f;
-            float halfWidth = (.072f + .006f * expressionWidth()) * width;
-            float open = q * .026f;
-            float jaw = q * .031f;
-            // Upper lip lifts too (about a third of the jaw drop), so speech is not lower-lip only.
-            float upperLift = q * .011f;
+            float halfWidth = (HALF + .006f * K * expressionWidth()) * width;
+            float open = q * .026f * K;
+            float jaw = q * .031f * K;
+            float upperLift = q * .011f * K;
             float brow = 0;
             switch (expression) {
                 case "surprise": brow = -.008f; break;
@@ -313,37 +343,36 @@ final class FaceDisplay extends FrameLayout {
                 case "joy": case "smile": brow = -.003f; break;
                 default: break;
             }
+            brow *= K;
             float ease = Math.min(1, (float)t * 6f);
-            float head = expression.equals("surprise") ? (float)Math.sin(Math.min(t, .55) * 5.7) * .005f : 0;
+            float head = expression.equals("surprise") ? (float)Math.sin(Math.min(t, .55) * 5.7) * .005f * K : 0;
+            float height = 1f / ASPECT;
             int at = 0;
-            for (int r = 0; r <= GRID; r++) {
-                float y = (float) r / GRID;
+            for (int r = 0; r <= ROWS; r++) {
+                float y = height * r / ROWS;
                 for (int col = 0; col <= GRID; col++) {
                     float x = (float) col / GRID;
-                    float dx = (x - cx) / .091f, dy = (y - cy) / .073f;
+                    float dx = (x - CX) / (.091f * K), dy = (y - CY) / (.073f * K);
                     float mask = (float) Math.exp(-(dx * dx + dy * dy) * 1.65);
-                    float lower = 1f / (1f + (float) Math.exp(-(y - cy - .011f) * 175f));
-                    // Tighter vertical falloff above the lip line keeps the nose and glasses still.
-                    float uy = (y - cy) / .032f;
+                    float lower = 1f / (1f + (float) Math.exp(-(y - CY - .011f * K) * 175f / K));
+                    float uy = (y - CY) / (.032f * K);
                     float upperMask = (float) Math.exp(-(dx * dx * 1.65 + uy * uy * 1.4));
                     float shiftY = jaw * mask * lower - upperLift * upperMask * (1 - lower);
-                    float shiftX = (x - cx) * (width - 1) * .42f * mask * q;
-                    // Expressive forehead motion deliberately cuts off above the glasses rim.
-                    if (y < .363f && y > .265f) {
-                        float by = (y - .319f) / .022f;
-                        float bxL = (x - .41f) / .064f, bxR = (x - .638f) / .064f;
+                    float shiftX = (x - CX) * (width - 1) * .42f * mask * q;
+                    float by = (y - BROW_Y) / (.022f * K);
+                    if (Math.abs(by) < 2.2f) {
+                        float bxL = (x - BROW_L) / (.064f * K), bxR = (x - BROW_R) / (.064f * K);
                         float lift = (float)(Math.exp(-bxL*bxL-by*by) + Math.exp(-bxR*bxR-by*by));
                         shiftY += brow * lift * ease;
                     }
-                    // A small rigid recoil for surprise, with no diffusion of the glasses.
-                    shiftY += head * Math.min(1f, Math.min(y, 1f-y) * 16f);
+                    shiftY += head * Math.min(1f, Math.min(y, height - y) * 16f);
                     nodes[at++] = left + (x + shiftX) * side;
                     nodes[at++] = top + (y + shiftY) * side;
                 }
             }
-            canvas.drawBitmapMesh(base, GRID, GRID, nodes, 0, null, 0, paint);
+            canvas.drawBitmapMesh(base, GRID, ROWS, nodes, 0, null, 0, paint);
             if (q < .02f) return;
-            float x = left + cx * side, y = top + (cy + q * .002f) * side;
+            float x = left + CX * side, y = top + (CY + q * .002f * K) * side;
             float w = halfWidth * side;
             float h = open * side;
             cavity.reset();

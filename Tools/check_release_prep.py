@@ -24,8 +24,8 @@ for name in ("android-build.yml", "watch-build.yml"):
     body = (workflows / name).read_text(encoding="utf-8")
     on = body.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].strip()
     assert on == "workflow_dispatch:", f"{name} should only run manually"
-    assert "idle_wink_neutral.mp4" in body or ("1080" in body and "SpeechAtlas" in body)
-manifest = json.loads((ROOT / "Assets/Animations/V4/manifest.json").read_text(encoding="utf-8"))
-assert len(manifest["assets"]) == 12
+    assert "Expressions/V6/neutral.jpg" in body or ("1537" in body and "SpeechAtlas" in body)
+manifest = json.loads((ROOT / "Assets/Animations/V6/manifest.json").read_text(encoding="utf-8"))
+assert manifest["set"] == "V6" and len(manifest["assets"]) == 8
 print(json.dumps({"source_checks": "pass", "tools_here": {x: bool(shutil.which(x)) for x in
                  ("xcodebuild", "gradle", "java", "ffmpeg")}, "signing": "not_checked", "build": "not_run"}))

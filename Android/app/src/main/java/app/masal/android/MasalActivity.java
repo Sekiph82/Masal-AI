@@ -249,7 +249,7 @@ public final class MasalActivity extends Activity {
                     fail("Mikrofon başlatılamadı. Yeniden denemek için dokun.");
                 });
             }
-        }, () -> speaking);
+        }, () -> speaking || face.audible());
         microphone.execute(listening);
     }
 
@@ -329,14 +329,11 @@ public final class MasalActivity extends Activity {
                 } else if (isGlucose(reply.action) && resumed && !greeting) {
                     speakLocal("Loop okuma yalnız iPhone ve Apple Watch'ta.", ticket); // MAS-020: Android out of scope
                 } else {
-                    String gesture = greeting ? "smile_wink" : FaceDisplay.expressionClip(reply.expression);
+                    String gesture = greeting ? "wink" : FaceDisplay.expressionClip(reply.expression);
                     if (gesture == null) showListening();
-                    else {
-                        face.showMotion(gesture);
-                        ui.postDelayed(() -> {
-                            if (resumed && turns.owns(ticket) && output == null) showListening();
-                        }, 3000);
-                    }
+                    else face.showMotion(gesture, () -> {
+                        if (resumed && turns.owns(ticket) && output == null) showListening();
+                    });
                 }
             });
             p.setOnErrorListener((current, what, extra) -> {

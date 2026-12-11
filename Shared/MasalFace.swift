@@ -9,23 +9,36 @@ import ContactsUI
 @MainActor private final class MasalArtwork: ObservableObject {
     private struct Manifest: Decodable {
         struct Asset: Decodable { let id: String }
+        let set: String
         let fps: Int
+        let frames_per_clip: Int
         let assets: [Asset]
     }
     private let validClips: Set<String>
+    private let fps: Double
+    private let frames: Int
     let neutral: UIImage?
     private var activeClip: String?
     private var cache = [Int: UIImage]()
     private var patches = [String: UIImage]()
+    private var sounds = [String: Data]()
 
     init() {
         let url = Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "Media/Expressions")
         let manifest = url.flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode(Manifest.self, from: $0) }
-        validClips = manifest?.fps == 30 ? Set(manifest?.assets.map(\.id) ?? []) : []
-        neutral = Bundle.main.url(forResource: "000", withExtension: "jpg", subdirectory: "Media/Reply")
+        let usable = manifest.map { $0.set == "V6" && $0.fps > 0 && $0.frames_per_clip > 0 } ?? false
+        validClips = usable ? Set(manifest?.assets.map(\.id) ?? []) : []
+        fps = Double(usable ? manifest?.fps ?? 24 : 24)
+        frames = usable ? manifest?.frames_per_clip ?? 1 : 1
+        neutral = Bundle.main.url(forResource: "neutral", withExtension: "jpg", subdirectory: "Media/Expressions")
             .flatMap { UIImage(contentsOfFile: $0.path) }
     }
+
+    /// Every V6 clip has the same natural length (8 s); nothing is cut short.
+    var clipDuration: Double { Double(frames) / fps }
+
+    func has(_ clip: String) -> Bool { validClips.contains(clip) }
 
     func frame(clip: String, time: TimeInterval, loop: Bool) -> UIImage? {
         guard validClips.contains(clip), time.isFinite else { return nil }
@@ -33,8 +46,8 @@ import ContactsUI
             activeClip = clip
             cache.removeAll(keepingCapacity: true)
         }
-        let tick = max(0, Int(time * 30))
-        let index = loop ? tick % 90 : min(89, tick)
+        let tick = max(0, Int(time * fps))
+        let index = loop ? tick % frames : min(frames - 1, tick)
         if let picture = cache[index] { return picture }
         guard let url = Bundle.main.url(forResource: String(format: "%03d", index),
                                         withExtension: "jpg", subdirectory: "Media/Expressions/" + clip),
@@ -42,6 +55,16 @@ import ContactsUI
         if cache.count >= 10 { cache.removeAll(keepingCapacity: true) }
         cache[index] = picture
         return picture
+    }
+
+    /// The clip's own sound (24 kHz mono WAV staged beside its frames).
+    func sound(_ clip: String) -> Data? {
+        guard validClips.contains(clip) else { return nil }
+        if let data = sounds[clip] { return data }
+        let data = Bundle.main.url(forResource: clip, withExtension: "wav", subdirectory: "Media/Expressions")
+            .flatMap { try? Data(contentsOf: $0) }
+        sounds[clip] = data
+        return data
     }
 
     func mouth(_ width: MasalMouth.Width, level: Int) -> UIImage? {
@@ -71,14 +94,16 @@ import ContactsUI
             let pose = model.mouth(at: time.date)
             let age = max(0, time.date.timeIntervalSince(model.phaseStart))
             Canvas { ctx, canvas in
-                let side = max(canvas.width, canvas.height)
+                // The whole 9:16 picture, face and T-shirt print, fitted inside the screen.
+                let side = min(canvas.width, canvas.height * 9 / 16)
+                let tall = side * 16 / 9
                 let x = (canvas.width - side) / 2
-                let y = (canvas.height - side) / 2
-                let full = CGRect(x: x, y: y, width: side, height: side)
+                let y = (canvas.height - tall) / 2
+                let full = CGRect(x: x, y: y, width: side, height: tall)
                 if let picture = visiblePicture(age: age) {
                     if model.phase == .speaking {
-                        // Keep portrait, glasses, and mouth on one transform. V4 clips
-                        // have their own mouth poses and must not underlie live speech.
+                        // Keep portrait and mouth on one transform. Clips have their
+                        // own mouth poses and must not underlie live speech.
                         let mood = speechMotion(model.expression, age: age)
                         ctx.drawLayer { layer in
                             layer.translateBy(x: full.midX, y: full.midY)
@@ -86,8 +111,9 @@ import ContactsUI
                             layer.scaleBy(x: 1.025, y: 1.025)
                             layer.translateBy(x: -full.midX, y: -full.midY + side * mood.lift)
                             layer.draw(Image(uiImage: picture), in: full)
-                            let patch = CGRect(x: x + side * 140 / 336, y: y + side * 188 / 336,
-                                               width: side * 80 / 336, height: side * 66 / 336)
+                            // SpeechAtlas PATCH (153, 293, 233, 359) on the 360 x 640 V6 frame.
+                            let patch = CGRect(x: x + side * 153 / 360, y: y + side * 293 / 360,
+                                               width: side * 80 / 360, height: side * 66 / 360)
                             let level = Int((min(1, max(0, pose.aperture)) * 8).rounded())
                             if let mouth = artwork.mouth(pose.width, level: level) {
                                 layer.draw(Image(uiImage: mouth), in: patch)
@@ -130,7 +156,16 @@ import ContactsUI
         }
         .onDisappear { store.setMediaBenchForeground(false) }
         .onChange(of: model.phase) { _, phase in
-            if phase == .listening { idleOrder = Self.makeIdleOrder() }
+            switch phase {
+            case .listening:
+                idleOrder = Self.makeIdleOrder()
+                if let clip = expressions[model.expression], let sound = artwork.sound(clip) {
+                    model.playClipSound(sound)
+                }
+            case .thinking where !model.waitingForOpening:
+                if let sound = artwork.sound("thinking") { model.playClipSound(sound) }
+            default: break
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             store.setMediaBenchForeground(phase == .active)
@@ -172,17 +207,19 @@ import ContactsUI
         case .speaking:
             picture = artwork.neutral
         case .thinking:
-            picture = artwork.frame(clip: model.waitingForOpening ? "speech_ready" : "thinking", time: age, loop: true)
+            // The opening has no clip of its own: hold the neutral photo until the greeting plays.
+            picture = model.waitingForOpening ? artwork.neutral : artwork.frame(clip: "thinking", time: age, loop: true)
         case .listening:
-            if age < 3, let expression = expressions[model.expression] {
-                picture = artwork.frame(clip: expression, time: age, loop: false)
+            // Each clip plays its full length; idle then chains random idle clips with no pauses.
+            let length = artwork.clipDuration
+            let reply = expressions[model.expression]
+            if let reply, age < length {
+                picture = artwork.frame(clip: reply, time: age, loop: false)
             } else {
-                let idleElapsed = max(0, age - (expressions[model.expression] == nil ? 0 : 3))
-                let slot = Int(idleElapsed / 15) % idleOrder.count
-                let elapsed = idleElapsed.truncatingRemainder(dividingBy: 15)
-                let gesture = elapsed >= 12
-                picture = artwork.frame(clip: gesture ? idleOrder[slot] : "listening",
-                                        time: gesture ? elapsed - 12 : elapsed, loop: !gesture)
+                let idleElapsed = max(0, age - (reply == nil ? 0 : length))
+                let slot = Int(idleElapsed / length) % idleOrder.count
+                picture = artwork.frame(clip: idleOrder[slot],
+                                        time: idleElapsed.truncatingRemainder(dividingBy: length), loop: false)
             }
         default: picture = artwork.neutral
         }
@@ -196,7 +233,7 @@ import ContactsUI
 
     // Keep this policy pure to exercise the production shuffle without an app build.
     private static func makeIdleOrder<R: RandomNumberGenerator>(using random: inout R) -> [String] {
-        let candidates = ["soft_smile", "idle_wink_neutral", "idle_wink_smile"]
+        let candidates = ["listening", "smile", "wink"]
         var order: [String] = []
         for _ in 0..<24 {
             var bag = candidates.shuffled(using: &random)
@@ -219,9 +256,10 @@ import ContactsUI
         }
     }
 
+    // concern, sad, serious and neutral have no clip: the calm neutral photo shows instead.
     private let expressions = [
-        "welcome": "smile_wink", "smile": "soft_smile", "joy": "joy", "surprise": "surprise",
-        "serious": "serious", "concern": "concern", "sad": "sad"
+        "welcome": "wink", "smile": "smile", "joy": "joy", "surprise": "surprise",
+        "shy": "shy", "sleepy": "sleepy"
     ]
 
     private var status: String {

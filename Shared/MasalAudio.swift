@@ -167,6 +167,11 @@ enum MasalWAV {
     enum Failure: Error { case inputUnavailable, playbackUnavailable }
     private var engine: AVAudioEngine?
     private var playback: AVAudioPlayerNode?
+    // Expression clip sounds (laugh, yawn...) play beside speech through the same
+    // voice-processed engine, so echo cancellation also covers them.
+    private var effects: AVAudioPlayerNode?
+    private var effectToken = UUID()
+    private(set) var effectPlaying = false
     private var playbackFormat: AVAudioFormat?
     private var ownsSession = false
     private var queued = MasalQueuedAudio()
@@ -208,6 +213,10 @@ enum MasalWAV {
             let playback = AVAudioPlayerNode()
             engine.attach(playback)
             engine.connect(playback, to: engine.mainMixerNode, format: playbackFormat)
+            let effects = AVAudioPlayerNode()
+            engine.attach(effects)
+            engine.connect(effects, to: engine.mainMixerNode, format: playbackFormat)
+            self.effects = effects
             let resampler = MicResampler(rate: inputFormat.sampleRate)
             node.installTap(onBus: 0, bufferSize: 1_024, format: nil) { buffer, _ in
                 let ready = resampler.samples(buffer)
@@ -239,6 +248,28 @@ enum MasalWAV {
             DispatchQueue.main.async { finished() }
         }
         playback.play()
+    }
+
+    /// Plays one clip sound (24 kHz mono WAV); a new sound or stopEffect() replaces it.
+    func playEffect(_ bytes: Data) throws {
+        guard let effects, let playbackFormat, engine?.isRunning == true else { throw Failure.playbackUnavailable }
+        let buffer = try MasalWAV.decode(bytes, output: playbackFormat)
+        stopEffect()
+        let token = UUID()
+        effectToken = token
+        effectPlaying = true
+        effects.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { _ in
+            DispatchQueue.main.async { [weak self] in
+                if self?.effectToken == token { self?.effectPlaying = false }
+            }
+        }
+        effects.play()
+    }
+
+    func stopEffect() {
+        effectToken = UUID()
+        effectPlaying = false
+        effects?.stop()
     }
 
     func beginQueuedReply() -> UUID {
@@ -294,12 +325,14 @@ enum MasalWAV {
         if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         configObserver = nil
         stopSpeech()
+        stopEffect()
         if let engine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
         }
         engine = nil
         playback = nil
+        effects = nil
         playbackFormat = nil
         if ownsSession {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

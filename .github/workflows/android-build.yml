@@ -26,9 +26,8 @@ jobs:
           apk=Android/app/build/outputs/apk/debug/app-debug.apk
           test "$(unzip -Z1 "$apk" | grep -cE '^assets/Reply/[0-9]{3}\.jpg$')" = 90
           unzip -Z1 "$apk" | grep -Fx assets/reply.wav
-          test "$(unzip -Z1 "$apk" | grep -cE '^assets/Expressions/V4/[a-z_]+\.mp4$')" = 12
-          unzip -Z1 "$apk" | grep -Fx assets/Expressions/V4/idle_wink_neutral.mp4
-          unzip -Z1 "$apk" | grep -Fx assets/Expressions/V4/idle_wink_smile.mp4
+          test "$(unzip -Z1 "$apk" | grep -cE '^assets/Expressions/V6/[a-z_]+\.mp4$')" = 8
+          unzip -Z1 "$apk" | grep -Fx assets/Expressions/V6/neutral.jpg
           { echo '```'; echo "commit $GITHUB_SHA"; sha256sum "$apk"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

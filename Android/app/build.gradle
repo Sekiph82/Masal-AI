@@ -1,20 +1,13 @@
 plugins { id 'com.android.application' version '8.9.2' }
 
-def v4Sources = rootProject.file('../Assets/Animations/V4')
-// Existing APK project sources retain their approved neutral fallback.
-def stageV4 = tasks.register('stageMasalV4', Sync) {
-    from(v4Sources) {
-        include '*.mp4', 'manifest.json'
-        into 'Expressions/V4'
+def v6Sources = rootProject.file('../Assets/Animations/V6')
+// Eight approved V6 clips (with sound) and their shared neutral photo.
+def stageV6 = tasks.register('stageMasalV6', Sync) {
+    from(v6Sources) {
+        include '*.mp4', 'neutral.jpg', 'manifest.json'
+        into 'Expressions/V6'
     }
-    from(rootProject.file('../Preview')) {
-        include 'Tek_Goz_Notr.mp4', 'Tek_Goz_Gulumseme.mp4'
-        rename { String name ->
-            name == 'Tek_Goz_Notr.mp4' ? 'idle_wink_neutral.mp4' : 'idle_wink_smile.mp4'
-        }
-        into 'Expressions/V4'
-    }
-    into layout.buildDirectory.dir('generated/masal-v4')
+    into layout.buildDirectory.dir('generated/masal-v6')
 }
 android {
     namespace 'app.masal.android'
@@ -36,8 +29,8 @@ android {
 
 
 // Android plugin sourceSets accepts a directory provider; preBuild ensures it is staged.
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/masal-v4'))
-tasks.matching { it.name == 'preBuild' }.configureEach { it.dependsOn(stageV4) }
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/masal-v6'))
+tasks.matching { it.name == 'preBuild' }.configureEach { it.dependsOn(stageV6) }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'

@@ -1,0 +1,86 @@
+{
+  "set": "V6",
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "frames_per_clip": 192,
+  "duration_ms": 8000,
+  "audio": true,
+  "neutral": {
+    "file": "neutral.jpg",
+    "sha256": "fd9d46c102fba4683940a101875cc636b3b84dbc65cb1f15b9f2ddd8ecbe5c8d"
+  },
+  "idle": [
+    "listening",
+    "smile",
+    "wink"
+  ],
+  "expressions": {
+    "welcome": "wink",
+    "smile": "smile",
+    "joy": "joy",
+    "surprise": "surprise",
+    "shy": "shy",
+    "sleepy": "sleepy"
+  },
+  "waiting": "thinking",
+  "mouth": {
+    "note": "neutral.jpg geometry, fractions of image width",
+    "cx": 0.533,
+    "cy": 0.864,
+    "half_width": 0.064,
+    "brow_y": 0.608,
+    "brow_left_x": 0.422,
+    "brow_right_x": 0.639
+  },
+  "assets": [
+    {
+      "id": "listening",
+      "name": "Dinliyor",
+      "video": "listening.mp4",
+      "sha256": "b669c722c94898fb29c9406780a329b86abde7c87c92f1e8723e9f6ffb502476"
+    },
+    {
+      "id": "smile",
+      "name": "Sevgiyle gülümseme",
+      "video": "smile.mp4",
+      "sha256": "419375a3d86747d3f0237432f229ec649a6841f4250c74ffa36c9fc8b83b8a66"
+    },
+    {
+      "id": "joy",
+      "name": "Neşeli gülme",
+      "video": "joy.mp4",
+      "sha256": "a0100f81987fcdf59e0092b9d69824217ac88148c4a006652f9fc130eb71f46c"
+    },
+    {
+      "id": "surprise",
+      "name": "Şaşırma",
+      "video": "surprise.mp4",
+      "sha256": "c8bb0ae1a608055cb376552b885a7f389658d0de44e5999048fa350caf4f0904"
+    },
+    {
+      "id": "thinking",
+      "name": "Düşünme",
+      "video": "thinking.mp4",
+      "sha256": "97c3c7d501f9acb8815dd8c9a9ca3e9d933347e96465576ee986d5ae2e9d426a"
+    },
+    {
+      "id": "wink",
+      "name": "Göz kırpma",
+      "video": "wink.mp4",
+      "sha256": "ffcb979b4dd464e7da414128077a3e59a7c17c712248bd2c0ee767f6d2b76a30"
+    },
+    {
+      "id": "shy",
+      "name": "Utangaç gülümseme",
+      "video": "shy.mp4",
+      "sha256": "93f9cf3d180f1e18241db0af4458911ffd7989440441c2fd9450fbaa7dbba8af"
+    },
+    {
+      "id": "sleepy",
+      "name": "Uykulu esneme",
+      "video": "sleepy.mp4",
+      "sha256": "6a5fba7c695ea2e6ed5eb0bbc4597c4ae42e05f851cd170c1eb74bb6763d1cad"
+    }
+  ]
+}

@@ -31,7 +31,7 @@ jobs:
           for check in check_calendar_bridge check_local_glucose check_speech_segments check_progressive_reply                        check_watch_bench_wire check_watch_preview_inbox check_watch_preview_outbox; do
             echo "== $check"; bash "Tools/$check.sh"
           done
-      - name: Stage V4 expressions and speech atlas
+      - name: Stage V6 expressions, clip sounds and speech atlas
         shell: bash
         run: |
           set -euo pipefail
@@ -58,7 +58,8 @@ jobs:
           test -f "$watch/Media/reply.wav"
           for target in "$app" "$watch"; do
             test -f "$target/Media/Expressions/manifest.json"
-            test "$(find "$target/Media/Expressions" -name '*.jpg' | wc -l | tr -d ' ')" = 1080
+            test "$(find "$target/Media/Expressions" -name '*.jpg' | wc -l | tr -d ' ')" = 1537
+            test "$(find "$target/Media/Expressions" -name '*.wav' | wc -l | tr -d ' ')" = 8
             test "$(find "$target/Media/SpeechAtlas" -name '*.png' | wc -l | tr -d ' ')" = 24
           done
           test "$(find "$watch/Media/Reply" -name '*.jpg' | wc -l | tr -d ' ')" = 90
@@ -117,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           for check in check_calendar_bridge check_local_glucose; do bash "Tools/$check.sh"; done
-      - name: Stage V4 expressions and speech atlas
+      - name: Stage V6 expressions, clip sounds and speech atlas
         shell: bash
         run: |
           set -euo pipefail

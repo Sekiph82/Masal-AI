@@ -116,7 +116,8 @@ import WatchKit
     }
 
     private func heard(_ pcm: [Int16], voiceProbability: Float? = nil) {
-        switch microphone.accept(pcm, speaking: audio.isPlaying || Date() < audioRelease, voiceProbability: voiceProbability) {
+        switch microphone.accept(pcm, speaking: audio.isPlaying || audio.effectPlaying || Date() < audioRelease,
+                                 voiceProbability: voiceProbability) {
         case .none:
             return
         case .began:
@@ -305,9 +306,16 @@ import WatchKit
         waitingForOpening = false
         incoming?.cancel()
         incoming = nil
-        if audio.isPlaying { audioRelease = Date().addingTimeInterval(0.15) }
+        if audio.isPlaying || audio.effectPlaying { audioRelease = Date().addingTimeInterval(0.15) }
         audio.stopSpeech()
+        audio.stopEffect()
         cues.removeAll()
+    }
+
+    /// The face starts an expression clip's own sound; ignored while closed or speaking.
+    func playClipSound(_ bytes: Data) {
+        guard active, phase == .listening || phase == .thinking else { return }
+        try? audio.playEffect(bytes)
     }
 
     func close(resetGreeting: Bool = true) {
@@ -367,7 +375,7 @@ import WatchKit
     }
 
     private static let knownExpressions: Set<String> =
-        ["neutral", "smile", "joy", "surprise", "serious", "concern", "sad"]
+        ["neutral", "smile", "joy", "surprise", "serious", "concern", "sad", "shy", "sleepy"]
 
     private static func ease(_ value: Double) -> Double {
         let x = min(1, max(0, value))

@@ -33,7 +33,7 @@ OPENING = "Selam baba, naber? Seni çok özledim. Önce bana bir öpücük ver, 
 MODE_QUESTION = " Proje işi için Claude mu, günlük işler için GPT mi?"
 MAX_BODY = 2_120_000
 MAX_SECONDS = 20
-EXPRESSIONS = frozenset(("neutral", "smile", "joy", "surprise", "serious", "concern", "sad"))
+EXPRESSIONS = frozenset(("neutral", "smile", "joy", "surprise", "serious", "concern", "sad", "shy", "sleepy"))
 SESSION_ID = re.compile(r"[a-zA-Z0-9_-]{16,80}\Z")
 CALL_ALIAS = re.compile(r"(?:lütfen\s+)?(?:kar[ıi]c[ıi]m(?:[,.]+\s*|\s+))?kar[ıi]c[ıi]m(?:['’\s]*[ıi])?\s+ara(?:r\s+m[ıi]s[ıi]n)?[.!?]*\Z")
 
@@ -149,7 +149,8 @@ CLAUDE_INSTRUCTIONS = " ".join((
     "Türkçe konuşan MASAL adlı yardımcıya kısa bir sesli yanıt yaz.",
     "Yüz ifadesi için öncelikle kendi söyleyeceğin yanıtın tonunu seç; kullanıcının sözcüklerini otomatik taklit etme.",
     "Sıradan bilgi için neutral, sıcak karşılama için smile, kutlama için joy, gerçek şaşkınlık için surprise kullan.",
-    "Ciddi açıklama için serious, kaygı veya uyarı için concern, üzücü haber için sad seç. Belirsizse neutral seç.",
+    "Ciddi açıklama için serious, kaygı veya uyarı için concern, üzücü haber için sad seç.",
+    "Övüldüğünde veya teşekkür edildiğinde shy, uyku, yatma vakti veya iyi geceler konuşulunca sleepy seç. Belirsizse neutral seç.",
     "Söylenebilecek doğal ve kısa cümleler kullan; kod blokları veya biçimlendirme kullanma.",
     "Gerçek insan olduğunu, bir aramayı veya başka bir işlemi yaptığını iddia etme.",
     "Bir GitHub reposunu incelemiş veya bir proje görevini yürütmüş gibi konuşma.",

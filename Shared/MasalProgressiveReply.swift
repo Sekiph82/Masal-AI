@@ -85,7 +85,8 @@ struct MasalProgressiveReply {
                 return []
             }
             let label = start[..<newline].dropFirst(marker.count).trimmingCharacters(in: .whitespaces)
-            let map = ["neşeli": "joy", "empatik": "concern", "ciddi": "serious", "şaşkın": "surprise"]
+            let map = ["neşeli": "joy", "empatik": "concern", "ciddi": "serious", "şaşkın": "surprise",
+                       "utangaç": "shy", "uykulu": "sleepy"]
             expression = map[label] ?? "neutral"
             header = nil
             return try segments.append(String(start[start.index(after: newline)...]), revision: revision)

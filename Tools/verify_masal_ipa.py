@@ -64,7 +64,9 @@ def main() -> int:
         assert "NSCalendarsFullAccessUsageDescription" in plistlib.loads((app / "Info.plist").read_bytes())
         for target in (app, watch):
             assert (target / "Media/Expressions/manifest.json").is_file()
-            assert count(target / "Media/Expressions", "*.jpg") == 1080
+            # V6: 8 clips x 192 frames plus neutral.jpg, and one sound per clip.
+            assert count(target / "Media/Expressions", "*.jpg") == 1537
+            assert count(target / "Media/Expressions", "*.wav") == 8
             assert count(target / "Media/SpeechAtlas", "*.png") == 24
         assert count(watch / "Media/Reply", "*.jpg") == 90 and (watch / "Media/reply.wav").is_file()
     digest = hashlib.sha256(ipa.read_bytes()).hexdigest()

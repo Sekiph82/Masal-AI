@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Random;
 
-/** Draw all approved idle gestures once per shuffled bag, without adjacent repeats. */
+/** Draw the V6 idle clips once per shuffled bag, without adjacent repeats. */
 final class IdleGestures {
     private final Random random;
     private final ArrayList<String> bag = new ArrayList<>();
@@ -18,7 +18,7 @@ final class IdleGestures {
     String next() {
         if (position == bag.size()) {
             bag.clear();
-            bag.addAll(Arrays.asList("soft_smile", "idle_wink_neutral", "idle_wink_smile"));
+            bag.addAll(Arrays.asList("listening", "smile", "wink"));
             Collections.shuffle(bag, random);
             if (bag.get(0).equals(last)) Collections.swap(bag, 0, 1);
             position = 0;
