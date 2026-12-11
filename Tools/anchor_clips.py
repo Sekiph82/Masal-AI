@@ -1,8 +1,9 @@
-"""Make every V4 clip start and end on the same neutral frame so clips chain without jumps.
+"""Rebuild every V4 expression clip as a 2 s clip anchored on one neutral face.
 
-The neutral frame is frame 0 of listening.mp4. Each clip keeps its own motion in the middle;
-the first and last RAMP frames blend from/to the neutral frame (smoothstep), and frame 0 and
-the final frame are exactly the neutral frame. Output: Assets/Animations/V5 (V4 is untouched).
+Layout (30 FPS, 60 frames): 0.5 s neutral hold, 1 s of the clip's own movement, 0.5 s neutral hold.
+The neutral face is frame 0 of listening.mp4 (kept as-is as the neutral loop). The 1 s window is the
+part of each source clip that moves farthest from neutral; it fades in/out over 0.2 s inside that
+second so the hold-to-motion change has no cut. Output: Assets/Animations/V5 (V4 is untouched).
 """
 from __future__ import annotations
 import hashlib
@@ -16,7 +17,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Assets" / "Animations" / "V4"
 DST = ROOT / "Assets" / "Animations" / "V5"
-SIDE, FPS, RAMP = 336, 30, 15  # 0.5 s in and out
+SIDE, FPS = 336, 30
+HOLD, MOVE, RAMP = 15, 30, 6  # 0.5 s neutral, 1 s motion, 0.2 s fades inside the motion
 
 
 def frames(path: Path) -> np.ndarray:
@@ -33,14 +35,18 @@ def write(path: Path, data: np.ndarray) -> None:
                    input=np.clip(data.round(), 0, 255).astype(np.uint8).tobytes(), check=True)
 
 
-def weights(n: int) -> np.ndarray:
-    w = np.ones(n, np.float32)
+def anchored(clip: np.ndarray, neutral: np.ndarray) -> np.ndarray:
+    distance = np.abs(clip - neutral).mean(axis=(1, 2, 3))
+    start = int(np.argmax(np.convolve(distance, np.ones(MOVE), "valid")))
     t = np.arange(RAMP, dtype=np.float32) / RAMP
     ramp = t * t * (3 - 2 * t)
+    w = np.ones(MOVE, np.float32)
     w[:RAMP] = ramp
-    w[n - RAMP:] = ramp[::-1]
-    w[0] = w[-1] = 0
-    return w
+    w[MOVE - RAMP:] = ramp[::-1]
+    w = w[:, None, None, None]
+    motion = neutral * (1 - w) + clip[start:start + MOVE] * w
+    hold = np.repeat(neutral[None], HOLD, axis=0)
+    return np.concatenate([hold, motion, hold])
 
 
 def main() -> int:
@@ -52,13 +58,18 @@ def main() -> int:
         if not source.exists():  # approved wink clips are staged from Preview/
             source = ROOT / "Preview" / asset["preview_file"]
         clip = frames(source)
-        w = weights(len(clip))[:, None, None, None]
-        out = neutral * (1 - w) + clip * w
         target = DST / asset["video"]
-        write(target, out)
+        if asset["id"] == "listening":
+            write(target, clip)  # the neutral loop itself stays 3 s
+        else:
+            write(target, anchored(clip, neutral))
         asset["sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
-        print(asset["id"], len(clip), "frames")
-    manifest["neutral_anchor"] = "listening.mp4 frame 0; every clip starts and ends on it"
+        print(asset["id"], "done")
+    manifest["set"] = "V5"
+    manifest["neutral_anchor"] = "listening.mp4 frame 0"
+    manifest["clip_layout"] = "expressions: 0.5 s neutral, 1 s motion, 0.5 s neutral (60 frames); listening: 3 s loop (90 frames)"
+    manifest["duration_ms"] = 2000
+    manifest["frames_per_clip"] = 60
     (DST / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return 0
 

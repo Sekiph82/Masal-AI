@@ -5,8 +5,8 @@
     336
   ],
   "fps": 30,
-  "duration_ms": 3000,
-  "frames_per_clip": 90,
+  "duration_ms": 2000,
+  "frames_per_clip": 60,
   "loop": true,
   "audio": false,
   "first_and_last_frame_same": true,
@@ -17,7 +17,7 @@
       "motion": "Ufak onay baş hareketi ve yumuşak kırpma",
       "source": "3x3 image / row 1, column 1",
       "video": "listening.mp4",
-      "sha256": "827f14cdc89c24d187514213bd7ee7cd3284b398d2c3702fa2123ff1951ed11b"
+      "sha256": "d4a2e070c11d92f794a68318a0bd710519db406715eb1083331499361f90a32b"
     },
     {
       "id": "thinking",
@@ -25,7 +25,7 @@
       "motion": "Yukarıya bakan gözlerle kısa yana eğilme",
       "source": "3x3 image / row 1, column 2",
       "video": "thinking.mp4",
-      "sha256": "09b18908d9115f9abfd123655860ef45406e7c8cc4c03f022aa3cd8402e6af1f"
+      "sha256": "0bb7c0bd3a59bd986726852c3f140f55ada82f6bbd5492484a8db978bb60b8b2"
     },
     {
       "id": "speech_ready",
@@ -33,7 +33,7 @@
       "motion": "Dudaklar sabit; nefes alıp kaşlarını kaldırır",
       "source": "3x3 image / row 1, column 3",
       "video": "speech_ready.mp4",
-      "sha256": "99fe7d42ff735d55d0da80961ced95ef65b869d9e26956e2195cd8f15f681c39"
+      "sha256": "97e1e901381042cc719723eea4a0236d48690aa5ad86fac1c90b2ad78c09f201"
     },
     {
       "id": "soft_smile",
@@ -41,7 +41,7 @@
       "motion": "Yanaklar ve ağız köşeleri hafifçe yükselir",
       "source": "3x3 image / row 2, column 1",
       "video": "soft_smile.mp4",
-      "sha256": "da4683288cd32d5c841f7ff16e4c3c100a7f343224160ebf3cbec6c0a4ada840"
+      "sha256": "55e35efcd80b4272c3de9bab47c39bef86bb91ff85e069ca55917551f53b27d9"
     },
     {
       "id": "joy",
@@ -49,7 +49,7 @@
       "motion": "Omuz, yanak ve gözlerle iki kısa sevinç vurgusu",
       "source": "3x3 image / row 2, column 2",
       "video": "joy.mp4",
-      "sha256": "a50e42fa55c93c958feed15a36e7684cf698ed95a23fab12bad48313fbe743aa"
+      "sha256": "db47d0366413fc8c04e9c34281bc4d42d9575e5fe9de50f739531de95622989c"
     },
     {
       "id": "surprise",
@@ -57,7 +57,7 @@
       "motion": "Kısa geri çekilme, kaşların kalkması ve gözlerin açılması",
       "source": "3x3 image / row 2, column 3",
       "video": "surprise.mp4",
-      "sha256": "0cdfb903a8fdac64603d80468cab0e2e1300c2df62f27dc7f4e0b81b5f120d64"
+      "sha256": "e50fc88dd80b3ceb348cf4b9b959c4d9ac1c35dad63b3c98dedf5834d962d302"
     },
     {
       "id": "serious",
@@ -65,7 +65,7 @@
       "motion": "Sakin, tek ölçülü baş hareketi ve kaşların hafif çatılması",
       "source": "3x3 image / row 3, column 1",
       "video": "serious.mp4",
-      "sha256": "a2ed0393c16c73287c62d22331629fb3ee69e79886ed816040c676d5dbed8966"
+      "sha256": "bd271bef5a1aa3e5b1fab8c23fef124f802e744117bba21a52da0e65adb45628"
     },
     {
       "id": "concern",
@@ -73,7 +73,7 @@
       "motion": "Baş hafifçe yana eğilir, kaşların içi yükselir",
       "source": "3x3 image / row 3, column 2",
       "video": "concern.mp4",
-      "sha256": "add3995fcdc01ce4a107312b63c99f121321a6b54fd8c8f1006933c3cb9578d5"
+      "sha256": "31b2fee91dcc22ee98ddee5c51248886477ffe4d9456d9787672cd11997efe12"
     },
     {
       "id": "sad",
@@ -81,7 +81,7 @@
       "motion": "Bakış aşağıda; baş hafifçe eğilip geri döner",
       "source": "3x3 image / row 3, column 3",
       "video": "sad.mp4",
-      "sha256": "8e369c08af22d5047416746723b9a0851090c11949666028171dc2ef5e57612f"
+      "sha256": "76d16e89a866dbe8d380d10719853c15e9cb6584fc1c9b72479d220e81b8e545"
     },
     {
       "id": "smile_wink",
@@ -89,7 +89,7 @@
       "motion": "Gülümseme korunur; görüntünün sol gözü kapanır",
       "source": "triptych / center",
       "video": "smile_wink.mp4",
-      "sha256": "aac62a213a639498a1cdec3a605e6665dacf2b1bf65c902611018cbd6f20b1fb"
+      "sha256": "3dcdf34eefea54d9988764317c4b2c5452bf8614f832041b7df4cd90cf58dd00"
     },
     {
       "id": "idle_wink_neutral",
@@ -98,7 +98,7 @@
       "source": "Preview/Tek_Goz_Notr.mp4",
       "video": "idle_wink_neutral.mp4",
       "preview_file": "Tek_Goz_Notr.mp4",
-      "sha256": "64a4041be9021569e068470500ddae08856ff8baeffa9fb9cb6e59fd0cfba490"
+      "sha256": "bd33c0be6608b9d3f48646bd53096c8297d8a0d40a0345ad4aeca569261584ef"
     },
     {
       "id": "idle_wink_smile",
@@ -107,10 +107,11 @@
       "source": "Preview/Tek_Goz_Gulumseme.mp4",
       "video": "idle_wink_smile.mp4",
       "preview_file": "Tek_Goz_Gulumseme.mp4",
-      "sha256": "9c560c41456299edf5b9529b055e4d32c5b675146797ae7bf2cb12903ff767c7"
+      "sha256": "95cad45fcf502d9c83fc51320b3594750f2f46e04f8f971e9c50e6596c42bc65"
     }
   ],
-  "set": "V4",
+  "set": "V5",
   "review": "Şaşkınlık ve konuşmaya hazır için son düzenlemeler içerilir. İlk entegrasyon aşaması için kabul edildi.",
-  "neutral_anchor": "listening.mp4 frame 0; every clip starts and ends on it"
+  "neutral_anchor": "listening.mp4 frame 0",
+  "clip_layout": "expressions: 0.5 s neutral, 1 s motion, 0.5 s neutral (60 frames); listening: 3 s loop (90 frames)"
 }
