@@ -181,16 +181,16 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-08 DONE: İki Apple kimliği, Watch eşleşmesi, paylaşılmış şema, Android SDK ve yalnız manuel workflow kaynakları doğrulandı. Android paket kaynak kontrolü genişletildi. Gerçek imzalama, Xcode/Gradle build ve kurulum yapılmadı.
 
 #### MAS-023 — İlk imzalı test paketi için sahip onayı
-- Status: OWNER APPROVAL
-- Depends: MAS-002, MAS-004, MAS-007, MAS-010, MAS-013, MAS-014, MAS-016, MAS-017, MAS-018, MAS-021, MAS-022, MAS-019, MAS-020
+- Status: DONE
+- Depends: MAS-002, MAS-007, MAS-010, MAS-013, MAS-014, MAS-017, MAS-018, MAS-021, MAS-022
 - Work: Code-complete kapsamını, açık cihaz risklerini ve imzalama/kurulum hedeflerini kullanıcıya sun. Onaysız GitHub Actions çalıştırma, yayınlama, IPA/APK oluşturma veya cihazdaki uygulamayı değiştirme.
 - Acceptance: Bağımlılıklar doğrulanmış ya da kapsam dışı bırakılması açıkça onaylanmış; iPhone/Watch ve Android için test paketi üretimine kullanıcı açık onay vermiş.
-- Evidence: Derleme bekletiliyor.
+- Evidence: Derleme bekletiliyor. | 2026-12-11 OPEN: 2026-12-11 sahip onayı: MAS-004/016/019/020 cihazda doğrulanmak üzere ertelendi; bu bağımlılıklar MAS-023'ten çıkarılıp MAS-027'ye eklendi. | 2026-12-11 DONE: 2026-12-11 sahip onayı (sohbet): ilk test paketi üretilsin; MAS-004/016/019/020 açık kalır, cihazda doğrulanır (MAS-027'ye bağlandı). iPhone+gömülü Watch: Ad Hoc, Loop-Personal ile aynı ücretli Apple ekibi (fastlane match); Apple anahtarlarını sahip GitHub gizli ayarlarına kendisi ekler. Android: debug imzalı APK. Teslim yalnız GitHub Actions eki (3 gün), SHA-256+sürüm kaydı; kurulum sahipçe. TestFlight/mağaza/yayın yok.
 
 ### Sprint 4.2 — Paket, cihaz testi ve son teslim
 
 #### MAS-024 — Onaylı test paketlerini üret
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: MAS-023
 - Work: Onaylı imza ve hedef cihaz için Windows/GitHub yolu üzerinden iPhone + gömülü Watch paketi ve Android APK üret. Hazırlanan 12 animasyon ve 24 ağız görselinin Apple'a, ilgili kaynakların Android'e girdiğini doğrula.
 - Acceptance: Paketler imzalı, SHA ve sürüm kayıtlı, yalnız onaylı konuma teslim edilir. Kurulumu veya dağıtımı ayrıca onaylanmamışsa başlatma.
@@ -212,7 +212,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 
 #### MAS-027 — Kullanıma hazır teslim ve açık riskleri kapat
 - Status: OPEN
-- Depends: MAS-025, MAS-026
+- Depends: MAS-025, MAS-026, MAS-004, MAS-016, MAS-019, MAS-020
 - Work: Sürüm, imza, hangi cihazların geçtiği, geri alma, özel eşleştirme ve kullanım adımlarını teslim et. Repo görünürlüğü, App Store veya otomatik yükleme gibi son onayları varsayma.
 - Acceptance: Kabul kanıtı ve bilinen sınırlamalar görünür; kullanıcı isterse repoyu kendisi private yapar. Yeni kapsam yoksa sıra boş kalır.
 - Evidence: -

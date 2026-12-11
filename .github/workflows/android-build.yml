@@ -29,6 +29,7 @@ jobs:
           test "$(unzip -Z1 "$apk" | grep -cE '^assets/Expressions/V4/[a-z_]+\.mp4$')" = 12
           unzip -Z1 "$apk" | grep -Fx assets/Expressions/V4/idle_wink_neutral.mp4
           unzip -Z1 "$apk" | grep -Fx assets/Expressions/V4/idle_wink_smile.mp4
+          { echo '```'; echo "commit $GITHUB_SHA"; sha256sum "$apk"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: Masal-Android-debug
