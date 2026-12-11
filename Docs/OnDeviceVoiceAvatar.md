@@ -76,3 +76,13 @@ vardır; varsayılan sıfırdır. İki cümle ve dört mimikten oluşan sekiz
 çiftte ses ve kare sayısı değişmedi. Bazı B/A geçişleri iyileşti,
 ancak tek sabit gecikme her P/M kapanışını düzeltmedi. Bu seçenek cihaz
 uygulamasında etkin değildir.
+
+Farklı ifadelerde kalan B/P/M açıklığı için çevrimdışı
+`--closure-events /private/phonemes.txt` deneyi eklendi. İz, WAV ile aynı
+saatte ve her satırda `milisaniye fonem` olarak hazırlanır; varsa öndeki
+sessizlik zamanlara dahil edilir. Bu seçenek kafa/görüntü zamanını
+kaydırmaz ve `--delay-frames` ile birleştirilmez. Yalnız B/P/M hareket
+katsayıları yumuşakça sıfıra iner. İki Türkçe cümlenin dört profilinde
+örnek kapanış aralığı yerel yüz noktası kestiriminde 0,465 pikseli
+aşmadı. Ses özetleri değişmedi, A/V farkı 32–38 ms kaldı. Bu ölçüm diş
+teli görünürlüğü, gerçek zamanlı çalışma veya iPhone/Watch kabulü değildir.

@@ -12,12 +12,15 @@ import wave
 from pathlib import Path
 
 from prepare_dh_avatars import REQUIRED, ROOT, UPSTREAM
+from dh_closure_gate import parse_closures
 
 WEIGHTS = {
     "checkpoint/DINet_mini/epoch_40_new.pth": REQUIRED["checkpoint/DINet_mini/epoch_40_new.pth"],
     "checkpoint/lstm/lstm_model_epoch_325.pkl": "aa85f6973b541f1bd3075301ed9fd000d4556858ceb0948afd9766874db15b67",
 }
 RUN = """
+import json
+from pathlib import Path
 import sys
 import cv2
 import glfw
@@ -29,6 +32,12 @@ def cpu_window(*args):
 glfw.create_window = cpu_window
 sys.path.append(sys.argv[1])
 import demo_mini
+if Path("closures.json").is_file():
+    sys.path.append(sys.argv[2])
+    from dh_closure_gate import apply_closures
+    spans = json.loads(Path("closures.json").read_text())
+    original = demo_mini.Audio2bs
+    demo_mini.Audio2bs = lambda path, model: apply_closures(original(path, model), spans)
 cv2.destroyAllWindows = lambda: None
 demo_mini.interface_mini("avatar", "audio.wav", "raw.mp4")
 """
@@ -46,7 +55,7 @@ def preview_video_filter(missing, expected, delay):
             f"trim=end_frame={expected}")
 
 
-def render(upstream, avatar, audio, output, delay_frames=0):
+def render(upstream, avatar, audio, output, delay_frames=0, closure_events=None):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(upstream), *args], text=True, timeout=15).strip()
 
@@ -60,6 +69,13 @@ def render(upstream, avatar, audio, output, delay_frames=0):
         if (source.getnchannels(), source.getsampwidth(), source.getframerate()) != (1, 2, 16000) or not 8000 <= frames <= 240000:
             raise ValueError("Use 0.5–15 seconds of uncompressed mono 16 kHz PCM16 WAV")
     duration = frames / 16000
+    spans = None
+    if closure_events is not None:
+        if delay_frames:
+            raise ValueError("Do not combine frame and coefficient delays")
+        if closure_events.stat().st_size > 4096:
+            raise ValueError("Phoneme trace too large")
+        spans = parse_closures(closure_events.read_text(encoding="utf-8"), math.ceil(duration * 1000))
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".dh-preview-") as tmp:
         work = Path(tmp)
@@ -77,11 +93,13 @@ def render(upstream, avatar, audio, output, delay_frames=0):
         for name in ("01.mp4", "combined_data.json.gz"):
             shutil.copyfile(avatar / name, work / "avatar" / name)
         shutil.copyfile(audio, work / "audio.wav")
+        if spans:
+            (work / "closures.json").write_text(json.dumps(spans), encoding="utf-8")
         env = dict(os.environ, TORCH_FORCE_WEIGHTS_ONLY_LOAD="1", CUDA_VISIBLE_DEVICES="",
                    PYOPENGL_PLATFORM="osmesa", LIBGL_ALWAYS_SOFTWARE="1", OMP_NUM_THREADS="2",
                    OPENBLAS_NUM_THREADS="2")
         env.pop("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", None)
-        subprocess.run([sys.executable, "-I", "-c", RUN, str(upstream)], env=env, cwd=work,
+        subprocess.run([sys.executable, "-I", "-c", RUN, str(upstream), str(Path(__file__).resolve().parent)], env=env, cwd=work,
                        check=True, timeout=180)
         raw = work / "raw.mp4"
         [video] = [s for s in probe(raw) if s["codec_type"] == "video"]
@@ -112,8 +130,10 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--delay-frames", type=int, choices=range(6), default=0,
                         help="Offline comparison only: delay video by this many frames without changing audio")
+    parser.add_argument("--closure-events", type=lambda p: Path(p).resolve(),
+                        help="Offline only: matching eSpeak phoneme onset trace, including any leading silence")
     args = parser.parse_args()
     try:
-        render(args.upstream, args.avatar, args.audio, args.out, args.delay_frames)
+        render(args.upstream, args.avatar, args.audio, args.out, args.delay_frames, args.closure_events)
     except (ValueError, OSError, EOFError, KeyError, wave.Error, subprocess.SubprocessError) as exc:
         raise SystemExit(f"Offline preview failed: {exc}")
