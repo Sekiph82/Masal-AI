@@ -6,6 +6,8 @@
 	<string>Masal</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Masal ön planda açıkken konuşmanı algılamak ve sesli yanıt vermek için mikrofonu kullanır.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Loop okumayı ayarlardan açarsan Masal yalnız Loop'un Sağlık uygulamasına yazdığı en yeni kan şekeri değerini bu cihazda okuyup sesli söyler. Sağlık verisine yazmaz, doz önermez ve değeri sunucuya göndermez.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Masal, özel ağdaki Windows konuşma hizmetine bağlanır.</string>
 	<key>WKApplication</key>

@@ -64,6 +64,10 @@ CALENDAR_REQUESTS = frozenset((
     "bugun takvimimde ne var", "bugun takvimde ne var", "takvimimde bugun ne var",
     "bugun takvimimde neler var", "bugunku takvimim", "bugunku takvimimi oku",
     "bugun takvimimi oku", "takvimimi oku", "bugun ne randevum var"))
+# MAS-020: the phone/watch reads Loop's newest HealthKit glucose itself; the value never reaches here.
+GLUCOSE_REQUESTS = frozenset((
+    "loop u goster", "loopu goster", "sekerim kac", "kan sekerim kac", "glikozum kac",
+    "loop ne diyor", "loop degerim ne", "seker degerim ne"))
 _FOLD = str.maketrans("çğıöşüâîû", "cgiosuaiu")
 
 
@@ -85,6 +89,8 @@ def parse_local_command(utterance: str) -> tuple[str, str]:
         return spoken, "clock"
     if fold_command(utterance) in CALENDAR_REQUESTS:
         return spoken, "calendar"
+    if fold_command(utterance) in GLUCOSE_REQUESTS:
+        return spoken, "glucose"
     return spoken, "none"
 
 
@@ -451,6 +457,10 @@ class Avatar:
         if command_class == "calendar":
             # The phone reads and speaks today's events itself; nothing goes to an AI provider.
             reply = self._voice("Takvimine bakıyorum.", "neutral", {"type": "local_calendar_today"})
+            return reply if current() else blank
+        if command_class == "glucose":
+            # Read-only HealthKit on the device; no AI call, no value, no dosing.
+            reply = self._voice("Loop değerine bakıyorum.", "neutral", {"type": "local_glucose_latest"})
             return reply if current() else blank
         direct=re.match(r"^(?:claude|klod)(?: code)? için[ ,:]+(.+)", utterance, re.I)
         routes = self.handoffs or self.channels

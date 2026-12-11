@@ -326,6 +326,8 @@ public final class MasalActivity extends Activity {
                     dialPinned(ticket);
                 } else if (isCalendar(reply.action) && resumed && !greeting) {
                     calendarToday(ticket);
+                } else if (isGlucose(reply.action) && resumed && !greeting) {
+                    speakLocal("Loop okuma yalnız iPhone ve Apple Watch'ta.", ticket); // MAS-020: Android out of scope
                 } else {
                     String gesture = greeting ? "smile_wink" : FaceDisplay.expressionClip(reply.expression);
                     if (gesture == null) showListening();
@@ -431,6 +433,10 @@ public final class MasalActivity extends Activity {
 
     private static boolean isCalendar(JSONObject act) {
         return act != null && "local_calendar_today".equals(act.optString("type"));
+    }
+
+    private static boolean isGlucose(JSONObject act) {
+        return act != null && "local_glucose_latest".equals(act.optString("type"));
     }
 
     private boolean calendarEnabled() {

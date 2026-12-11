@@ -110,6 +110,21 @@ class Flow(unittest.TestCase):
             self.assertNotEqual(self.app.turn(self.id, b64(voice()))["action"],
                                 {"type": "local_calendar_today"}, phrase)
 
+    def test_glucose_request_is_local_action_only_and_never_calls_ai(self):
+        cases = json.loads((Path(__file__).resolve().parents[2] / "Tools/Tests/glucose_cases.json")
+                           .read_text(encoding="utf-8"))
+        for phrase in cases["requests"]:
+            self.text = phrase
+            r = self.app.turn(self.id, b64(voice()))
+            self.assertEqual(r["action"], {"type": "local_glucose_latest"}, phrase)
+            self.assertEqual(r["text"], "Loop değerine bakıyorum.")
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.app.sessions, {})
+        for phrase in cases["not_requests"]:
+            self.text = phrase
+            self.assertNotEqual(self.app.turn(self.id, b64(voice()))["action"],
+                                {"type": "local_glucose_latest"}, phrase)
+
     def test_clock_fallback_uses_host_time_and_does_not_match_negation(self):
         self.app.now = lambda: datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
         self.text = "Saat kaç?"

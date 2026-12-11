@@ -266,6 +266,7 @@ import ContactsUI
     @State private var credential = ""
     @State private var spouse = ""
     @State private var sendToWatch = false
+    @AppStorage(MasalLocalGlucose.enabledKey) private var loopEnabled = false
     #if os(iOS)
     @AppStorage(MasalLocalCalendar.enabledKey) private var calendarEnabled = false
     #endif
@@ -295,6 +296,11 @@ import ContactsUI
                     Button("Rehberden numara seç") { chooseSpouse = true }
 #endif
                     Text("Numara cihazda saklanır; istersen eşleşmiş saate de gönderilir.")
+                        .font(.caption)
+                }
+                Section("Loop") {
+                    Toggle("Loop kan şekerini sesli oku", isOn: $loopEnabled)
+                    Text("Kapalıyken Sağlık verisine erişilmez. Açıkken yalnız Loop'un Sağlık'a yazdığı en yeni kan şekeri bu cihazda okunur; 15 dakikadan eskiyse değer söylenmez. Sunucuya ve yapay zekâya gönderilmez; doz veya yazma yok.")
                         .font(.caption)
                 }
                 #if os(iOS)

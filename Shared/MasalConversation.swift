@@ -20,6 +20,9 @@ import WatchKit
     private let cloudPreview = MasalCloudVoicePreview.enabled ? MasalCloudVoicePreview() : nil
     private let calendarReader = MasalCalendarReader()
     #endif
+    #if canImport(HealthKit)
+    private let glucoseReader = MasalGlucoseReader()
+    #endif
     private var microphone = MasalSpeechGate()
     private var transport: MasalVoiceTransport?
     private var configuration: MasalPrivateConfiguration?
@@ -145,9 +148,11 @@ import WatchKit
                         try await preview.streamReply(to: wav, endpoint: transport.endpoint,
                                                       credential: transport.credential, revision: ticket,
                                                       localReply: { [weak self] text in
-                            // Calendar text stays on the phone: answered before any cloud request.
-                            guard MasalLocalCalendar.isRequest(text), let self else { return nil }
-                            return await self.calendarReader.today()
+                            // Calendar and Loop answers stay on the phone: answered before any cloud request.
+                            guard let self else { return nil }
+                            if MasalLocalCalendar.isRequest(text) { return await self.calendarReader.today() }
+                            if MasalLocalGlucose.isRequest(text) { return await self.glucoseReader.latest() }
+                            return nil
                         }) { [weak self] bytes, label in
                             guard let self, self.active, self.generation.owns(ticket) else { throw CancellationError() }
                             try await self.audio.enqueueQueued(bytes, id: id)
@@ -232,6 +237,14 @@ import WatchKit
             speakCalendar(ticket: ticket)
             return
         }
+        if action.type == "local_glucose_latest" {
+            #if canImport(HealthKit)
+            speakLocal(ticket: ticket) { [weak self] in await self?.glucoseReader.latest() ?? MasalLocalGlucose.unavailable }
+            #else
+            speakLocal(ticket: ticket) { MasalLocalGlucose.unavailable }
+            #endif
+            return
+        }
         guard active, generation.owns(ticket), action.type == "dial_contact", let alias = action.alias, alias == "karıcım" else { return }
         guard let url = configuration?.phoneURL(alias: alias) else {
             fail("Karıcım için bir numara seçilmemiş.", stop: false)
@@ -250,15 +263,22 @@ import WatchKit
 
     /// Reads today's events on this iPhone and speaks them with the local Turkish voice.
     private func speakCalendar(ticket: UInt64) {
-        guard active, generation.owns(ticket) else { return }
         #if os(iOS)
+        speakLocal(ticket: ticket) { [weak self] in await self?.calendarReader.today() ?? MasalLocalCalendar.unavailable }
+        #else
+        speakLocal(ticket: ticket) { MasalLocalCalendar.phoneOnly }
+        #endif
+    }
+
+    /// Device-local answer (calendar, Loop glucose) spoken with the on-device Turkish voice; nothing is sent.
+    private func speakLocal(ticket: UInt64, text produce: @escaping @MainActor () async -> String) {
+        guard active, generation.owns(ticket) else { return }
         changePhase(.thinking)
         incoming = Task { [weak self] in
-            guard let self else { return }
-            let text = await self.calendarReader.today()
-            guard !Task.isCancelled, self.active, self.generation.owns(ticket) else { return }
+            let text = await produce()
+            guard let self, !Task.isCancelled, self.active, self.generation.owns(ticket) else { return }
             do {
-                let wav = try await MasalCloudVoicePreview.localSpeech(text)
+                let wav = try await MasalLocalSpeech.wav(text)
                 guard !Task.isCancelled, self.active, self.generation.owns(ticket) else { return }
                 try self.audio.play(wav) { [weak self] in
                     guard let self, self.active, self.generation.owns(ticket) else { return }
@@ -271,9 +291,6 @@ import WatchKit
                 self.fail(text, stop: false)
             }
         }
-        #else
-        fail(MasalLocalCalendar.phoneOnly, stop: false)
-        #endif
     }
 
     func resumeAfterHandoff() {
