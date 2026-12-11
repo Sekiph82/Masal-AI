@@ -3,6 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 #if os(iOS)
+import AVFoundation
 import ContactsUI
 #endif
 
@@ -124,6 +125,14 @@ import ContactsUI
                     }
                 }
             }
+            #if os(iOS)
+            .overlay {
+                // The DH_live video covers the photo once its first frame is ready.
+                if model.phase == .speaking, let url = model.talkingVideo {
+                    MasalTalkingVideo(url: url, elapsed: model.speechElapsed).allowsHitTesting(false)
+                }
+            }
+            #endif
         }
         .overlay {
             #if os(watchOS)
@@ -296,6 +305,56 @@ import ContactsUI
         configure = true
     }
 }
+
+#if os(iOS)
+/// Muted player for the server's talking-face MP4, kept on the reply audio's clock.
+private struct MasalTalkingVideo: UIViewRepresentable {
+    let url: URL
+    let elapsed: Double?
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        var source: URL?
+        var lastSeek = Date.distantPast
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.backgroundColor = .clear
+        view.playerLayer.videoGravity = .resizeAspect // same 9:16 fit as the photo
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        if view.source != url {
+            view.source = url
+            let player = AVPlayer(url: url)
+            player.isMuted = true
+            player.actionAtItemEnd = .pause // hold the last frame until the audio ends
+            view.playerLayer.player = player
+        }
+        guard let player = view.playerLayer.player, let elapsed else { return }
+        let target = CMTime(seconds: elapsed, preferredTimescale: 600)
+        if player.timeControlStatus != .playing, player.currentItem?.status == .readyToPlay,
+           elapsed < (player.currentItem?.duration.seconds ?? 0) {
+            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+            player.play()
+            view.lastSeek = Date()
+        } else if player.timeControlStatus == .playing,
+                  abs(player.currentTime().seconds - elapsed) > 0.12,
+                  Date().timeIntervalSince(view.lastSeek) > 0.5 {
+            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+            view.lastSeek = Date()
+        }
+    }
+
+    static func dismantleUIView(_ view: PlayerView, coordinator: ()) {
+        view.playerLayer.player?.pause()
+        view.playerLayer.player = nil
+    }
+}
+#endif
 
 @MainActor private struct MasalSetupView: View {
     @ObservedObject var store: MasalConfigurationStore

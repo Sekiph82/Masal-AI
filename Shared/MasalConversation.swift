@@ -13,6 +13,10 @@ import WatchKit
     @Published private(set) var phase: Phase = .inactive
     @Published private(set) var fault = ""
     @Published private(set) var expression = "neutral"
+    /// iPhone only: the server's talking-face video for the reply now playing.
+    @Published private(set) var talkingVideo: URL?
+    /// Seconds of reply audio played so far, the clock the talking video follows.
+    var speechElapsed: Double? { audio.elapsed }
     private let audio = MasalVoiceAudio()
     private let generation = MasalReplyGeneration()
     #if os(iOS)
@@ -218,12 +222,14 @@ import WatchKit
         }.sorted { $0.start < $1.start }
         cueIndex = 0
         lastCueClock = 0
+        talkingVideo = Self.storeTalkingVideo(reply.faceMovie)
         let action = allowDeviceAction ? reply.action : nil
         do {
             try audio.play(bytes) { [weak self] in
                 guard let self, self.active, self.generation.owns(ticket) else { return }
                 self.audioRelease = Date().addingTimeInterval(0.15)
                 self.cues.removeAll()
+                self.talkingVideo = nil
                 self.changePhase(.listening)
                 if let action { self.perform(action, ticket: ticket) }
             }
@@ -310,6 +316,24 @@ import WatchKit
         audio.stopSpeech()
         audio.stopEffect()
         cues.removeAll()
+        talkingVideo = nil
+    }
+
+    private static func storeTalkingVideo(_ data: Data?) -> URL? {
+        #if os(iOS)
+        guard let data else { return nil }
+        // A fresh name per reply so AVPlayer never reuses a cached earlier video.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("masal-face", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent(UUID().uuidString + ".mp4")
+            try data.write(to: url, options: .completeFileProtection)
+            return url
+        } catch { return nil }
+        #else
+        return nil // watchOS cannot decode MP4 frames; it keeps the photo lip animation
+        #endif
     }
 
     /// The face starts an expression clip's own sound; ignored while closed or speaking.

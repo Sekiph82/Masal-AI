@@ -18,9 +18,15 @@ struct MasalVoiceReply: Decodable {
     let audioWav: String?
     let visemes: [Viseme]
     let action: DeviceAction?
+    /// Silent 25 FPS DH_live talking-face MP4 rendered by the server, if any.
+    let faceVideo: String?
 
     var audio: Data? {
         audioWav.flatMap { Data(base64Encoded: $0) }
+    }
+
+    var faceMovie: Data? {
+        faceVideo.flatMap { Data(base64Encoded: $0) }.flatMap { $0.count > 1000 ? $0 : nil }
     }
 }
 

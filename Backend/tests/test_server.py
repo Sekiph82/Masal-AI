@@ -45,6 +45,28 @@ class Flow(unittest.TestCase):
         self.assertEqual(len(self.calls[1][1]),2)
         self.assertEqual(self.calls[2][1],[])
 
+    def test_face_video_is_attached_rendered_from_the_spoken_audio(self):
+        self.assertIsNone(self.app.turn(self.id, b64(voice()))['face_video'])
+        heard = []
+        self.app.face = lambda wav: heard.append(wav) or b'mp4-bytes'
+        r = self.app.turn(self.id, b64(voice()))
+        self.assertEqual(base64.b64decode(r['face_video']), b'mp4-bytes')
+        self.assertEqual(heard, [voice()])
+        self.app.face = lambda wav: None  # renderer failure: still speak, device animates lips
+        r = self.app.turn(self.id, b64(voice()))
+        self.assertIsNone(r['face_video'])
+        self.assertTrue(r['audio_wav'])
+
+    def test_face_renders_alongside_alignment_for_split_voices(self):
+        class Split:
+            def speak(self, text): return voice()
+            def align(self, raw, text): return [{'start': 0, 'end': .1, 'shape': 'O', 'amount': .5}]
+            def __call__(self, text): raise AssertionError('use speak/align')
+        self.app.synthesize = Split()
+        self.app.face = lambda wav: b'face'
+        r = self.app.turn(self.id, b64(voice()))
+        self.assertEqual((r['visemes'][0]['shape'], base64.b64decode(r['face_video'])), ('O', b'face'))
+
     def test_call_is_exact_and_only_confirmed_in_its_own_session(self):
         self.text = "KARICIM'ı ara."
         r = self.app.turn(self.id,b64(voice()))

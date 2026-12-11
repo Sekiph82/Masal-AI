@@ -10,7 +10,9 @@ import json
 import math
 import heapq
 import os
+import queue
 import re
+import shutil
 import ssl
 import subprocess
 import tempfile
@@ -279,6 +281,119 @@ class Synthesis:
                 raise ProviderError("voice or lip alignment unavailable") from e
 
 
+def ffmpeg_wav(source: Path, rate: int, timeout: float = 20) -> bytes:
+    """Decode any audio file to mono PCM16 WAV at ``rate`` with FFmpeg."""
+    exe = os.environ.get("MASAL_FFMPEG") or shutil.which("ffmpeg")
+    if not exe:
+        raise OSError("ffmpeg not found")
+    out = subprocess.run([exe, "-v", "error", "-nostdin", "-i", str(source), "-ac", "1", "-ar", str(rate),
+                          "-c:a", "pcm_s16le", "-f", "wav", "-"], capture_output=True, check=True, timeout=timeout)
+    # FFmpeg streams an unknown-length header; rewrite it with the real sizes.
+    with wave.open(io.BytesIO(out.stdout)) as f:
+        pcm = f.readframes(f.getnframes())
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(pcm)
+    return buffer.getvalue()
+
+
+class EdgeSynthesis:
+    """Microsoft Edge neural voice (free, no key; sends only the reply text), aligned locally.
+
+    Falls back to the offline eSpeak synthesis when the service is unreachable.
+    """
+    def __init__(self, align_module: str, fallback=None, voice="tr-TR-EmelNeural", rate="-15%", pitch="+35Hz"):
+        import edge_tts  # imported here so the offline server still starts without it
+        self.edge_tts = edge_tts
+        self.voice, self.rate, self.pitch = voice, rate, pitch
+        self.model = importlib.import_module(align_module)
+        self.lock = threading.Lock()
+        self.fallback = fallback
+
+    def speak(self, text: str) -> bytes:
+        import asyncio
+        with tempfile.TemporaryDirectory(prefix="masal-edge-") as tmp:
+            mp3 = Path(tmp, "reply.mp3")
+            speech = self.edge_tts.Communicate(text, self.voice, rate=self.rate, pitch=self.pitch)
+            asyncio.run(asyncio.wait_for(speech.save(str(mp3)), 20))
+            return ffmpeg_wav(mp3, 24_000)
+
+    def align(self, raw: bytes, text: str) -> list[dict]:
+        pcm, rate, duration = read_pcm(raw, 45)
+        with self.lock:
+            cues = self.model.finalize(self.model.align_visemes_ex(pcm, rate, text)["cues"])
+        return normalize_visemes(cues, duration)
+
+    def __call__(self, text: str) -> tuple[bytes, list[dict]]:
+        try:
+            raw = self.speak(text)
+            return raw, self.align(raw, text)
+        except Exception as e:  # network, service, decoding or alignment failure
+            if self.fallback is not None:
+                return self.fallback(text)
+            raise ProviderError("voice unavailable") from e
+
+
+class DHLiveFace:
+    """Talking-face video from the local DH_live Mini worker (Tools/dh_live_worker.py).
+
+    One persistent worker keeps the models loaded. Any failure returns None so the
+    reply is still spoken with the device's own lip animation.
+    """
+    def __init__(self, python: str, worker: str, upstream: str, avatar: str):
+        self.command = [python, "-I", worker, "--upstream", upstream, "--avatar", avatar]
+        self.lock = threading.Lock()
+        self.process = None
+        self.lines: queue.Queue = queue.Queue()
+
+    def _start(self):
+        self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+        lines = self.lines = queue.Queue()
+        stdout = self.process.stdout
+        threading.Thread(target=lambda: [lines.put(l) for l in stdout] and None, daemon=True).start()
+        if not json.loads(lines.get(timeout=180)).get("ready"):
+            raise RuntimeError("DH_live worker not ready")
+
+    def _stop(self):
+        if self.process is not None:
+            self.process.kill()
+            self.process = None
+
+    def warm(self):
+        with self.lock:
+            try:
+                if self.process is None or self.process.poll() is not None:
+                    self._start()
+            except Exception:
+                self._stop()
+
+    def __call__(self, wav: bytes) -> bytes | None:
+        try:
+            _, _, duration = read_pcm(wav, 45)
+        except InputError:
+            return None
+        with self.lock, tempfile.TemporaryDirectory(prefix="masal-face-") as tmp:
+            try:
+                if self.process is None or self.process.poll() is not None:
+                    self._start()
+                source, low, out = Path(tmp, "in.wav"), Path(tmp, "16k.wav"), Path(tmp, "face.mp4")
+                source.write_bytes(wav)
+                low.write_bytes(ffmpeg_wav(source, 16_000))
+                self.process.stdin.write(json.dumps({"wav": str(low), "out": str(out)}) + "\n")
+                self.process.stdin.flush()
+                answer = json.loads(self.lines.get(timeout=20 + 3 * duration))
+                if not answer.get("ok"):
+                    return None
+                return out.read_bytes()
+            except Exception:
+                self._stop()  # a stuck or crashed worker is restarted on the next reply
+                return None
+
+
 class LocalProjectHandoffs:
     """Write a local task draft. Never start Claude or send the project transcript."""
     def __init__(self, directory: Path):
@@ -379,8 +494,9 @@ class PendingProject:
 
 
 class Avatar:
-    def __init__(self, recognizer, answer, synthesize, handoffs=None, channels=None, now=None):
+    def __init__(self, recognizer, answer, synthesize, handoffs=None, channels=None, now=None, face=None):
         self.recognize, self.answer, self.synthesize = recognizer, answer, synthesize
+        self.face = face
         self.now = now if now is not None else lambda: datetime.now().astimezone()
         self.handoffs = handoffs
         self.channels = channels
@@ -409,9 +525,33 @@ class Avatar:
             return True
 
     def _voice(self, text, expression, action=None):
-        raw, cues = self.synthesize(text)
+        video = None
+        if self.face and hasattr(self.synthesize, "speak"):
+            # Render the face while the same audio is aligned for the fallback lip cues.
+            try:
+                raw = self.synthesize.speak(text)
+            except Exception:
+                raw = None
+            if raw is not None:
+                result = {}
+                worker = threading.Thread(target=lambda: result.update(video=self.face(raw)), daemon=True)
+                worker.start()
+                try:
+                    cues = self.synthesize.align(raw, text)
+                except Exception as e:
+                    raise ProviderError("lip alignment unavailable") from e
+                worker.join()
+                video = result.get("video")
+            else:
+                raw, cues = self.synthesize(text)  # offline fallback voice
+                video = self.face(raw)
+        else:
+            raw, cues = self.synthesize(text)
+            video = self.face(raw) if self.face else None
         return {"text": text, "expression": expression, "audio_wav": base64.b64encode(raw).decode("ascii"),
-                "visemes": cues, "action": action}
+                "visemes": cues, "action": action,
+                # Silent 25 FPS talking-face MP4; show frame floor(audio_seconds * 25) while the audio plays.
+                "face_video": base64.b64encode(video).decode("ascii") if video else None}
 
     def opening(self):
         if self.opening_cache is None:
@@ -428,7 +568,8 @@ class Avatar:
         ):
             raise InputError("invalid device UTC offset")
         audio = wave_from_b64(audio)
-        blank = {"text": "", "expression": "neutral", "audio_wav": None, "visemes": [], "action": None}
+        blank = {"text": "", "expression": "neutral", "audio_wav": None, "visemes": [], "action": None,
+                 "face_video": None}
         def current():
             with self.lock:
                 return generation is None or self.generations.get(sid, (0, -1))[1] == generation
@@ -691,10 +832,17 @@ if __name__ == "__main__":
     stt = WhisperLocal(os.environ.get("MASAL_WHISPER_MODEL", "small"))
     llm = ClaudeConversation(os.environ.get("MASAL_CLAUDE_MODEL", "claude-opus-5-5"))
     tts = Synthesis(os.environ.get("MASAL_ESPEAK_EXE", "espeak-ng"), "vislign")
+    if os.environ.get("MASAL_VOICE", "edge") == "edge":
+        tts = EdgeSynthesis("vislign", fallback=tts)
+    face = None
+    dh = [os.environ.get(k) for k in ("MASAL_DH_PYTHON", "MASAL_DH_UPSTREAM", "MASAL_DH_AVATAR")]
+    if all(dh):
+        face = DHLiveFace(dh[0], str(Path(__file__).resolve().parent.parent / "Tools" / "dh_live_worker.py"), dh[1], dh[2])
+        threading.Thread(target=face.warm, daemon=True).start()
     outbox = os.environ.get("MASAL_CLAUDE_OUTBOX")
     channel_projects = os.environ.get("MASAL_CLAUDE_PROJECTS")
     channels = ChannelProjectJobs(json.loads(channel_projects), os.environ.get("MASAL_CLAUDE_CHANNEL_TOKEN",""),
                 GithubIssueRegister(os.environ.get("MASAL_GITHUB_TOKEN",""))) if channel_projects else None
     with server(args.bind, args.port, device_token, Avatar(stt, llm, tts,
-                LocalProjectHandoffs(Path(outbox)) if outbox else None, channels), args.cert, args.key) as h:
+                LocalProjectHandoffs(Path(outbox)) if outbox else None, channels, face=face), args.cert, args.key) as h:
         h.serve_forever()

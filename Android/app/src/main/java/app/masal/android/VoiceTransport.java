@@ -27,12 +27,20 @@ final class VoiceTransport {
         final byte[] audio;
         final JSONArray visemes;
         final JSONObject action;
+        /** Silent 25 FPS talking-face MP4 rendered by the server, or null. */
+        final byte[] faceVideo;
         Reply(JSONObject data) {
             text = data.optString("text", "");
             expression = data.optString("expression", "neutral");
             audio = data.isNull("audio_wav") ? null : Base64.decode(data.optString("audio_wav"), Base64.NO_WRAP);
             visemes = data.optJSONArray("visemes");
             action = data.optJSONObject("action");
+            byte[] face = null;
+            if (!data.isNull("face_video")) {
+                try { face = Base64.decode(data.optString("face_video"), Base64.NO_WRAP); }
+                catch (IllegalArgumentException ignored) { }
+            }
+            faceVideo = face != null && face.length > 1000 ? face : null;
         }
     }
     static final class Call {

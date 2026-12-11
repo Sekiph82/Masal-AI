@@ -23,5 +23,15 @@ $env:TORCH_HOME = Join-Path $voice "torch"
 $env:PYTHONPATH = $voice
 $env:PYTHONIOENCODING = "utf-8"
 
+# Ses: Edge TTS cocuksu Emel (yalniz cevap metni Microsoft'a gider); hata olursa yerel eSpeak.
+# pip install edge-tts (voice venv). Kapatmak icin: $env:MASAL_VOICE = "espeak"
+# Yuz: yerel DH_live Mini (_yerel\dh_live; repoya girmez). Yoksa telefonlar kendi dudak animasyonunu kullanir.
+$dh = Join-Path $PSScriptRoot "..\_yerel\dh_live"
+if (Test-Path (Join-Path $dh "work\listening\assets\combined_data.json.gz")) {
+    $env:MASAL_DH_PYTHON = Join-Path $dh "venv\Scripts\python.exe"
+    $env:MASAL_DH_UPSTREAM = Join-Path $dh "upstream"
+    $env:MASAL_DH_AVATAR = Join-Path $dh "work\listening\assets"
+}
+
 Write-Host "MASAL sunucusu 127.0.0.1:8047 uzerinde aciliyor (Tailscale: https://masal-host.tail60be04.ts.net). Durdurmak icin Ctrl+C."
 & $py $server
