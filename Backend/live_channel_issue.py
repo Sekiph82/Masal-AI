@@ -7,13 +7,14 @@ and are never printed. `preview` makes no network call.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
 import time
 from uuid import uuid4
 
-from github_jobs import GithubIssueRegister, IssueError, issue_payload
+from github_jobs import ISSUE_URL, GithubIssueRegister, Issue, IssueError, issue_payload
 from masal_server import ChannelProjectJobs, ProviderError
 
 
@@ -28,6 +29,7 @@ def main() -> int:
     p.add_argument("--text", required=True)
     p.add_argument("--job-id", default=uuid4().hex)
     p.add_argument("--minutes", type=float, default=15)
+    p.add_argument("--issue-url", help="Resend this already created Issue; never opens another one")
     a = p.parse_args()
 
     title, body = issue_payload(a.text, a.job_id)
@@ -36,19 +38,28 @@ def main() -> int:
                          ensure_ascii=False, indent=2))
         return 0
 
-    issues = GithubIssueRegister(os.environ.get("MASAL_GITHUB_TOKEN", ""))
-    jobs = ChannelProjectJobs({a.project: {"port": a.port, "repo": a.repo}},
-                              os.environ.get("MASAL_CLAUDE_CHANNEL_TOKEN", ""), issues)
     log = {"job_id": a.job_id, "repo": a.repo}
-    try:
-        log["public"] = jobs.public(a.project)
-        issue = jobs.create(a.project, a.text, a.job_id)  # exactly once
-    except IssueError as e:
-        log.update(error=str(e), uncertain=e.uncertain)
-        print(json.dumps(log, ensure_ascii=False))
-        return 2
+    if a.issue_url:
+        m = ISSUE_URL.fullmatch(a.issue_url)
+        if not m or m[1].casefold() != a.repo.casefold():
+            raise SystemExit("Issue URL must belong to --repo")
+        issue = Issue(int(m[2]), a.issue_url, hashlib.sha256(body.encode("utf8")).hexdigest())
+        jobs = ChannelProjectJobs({a.project: {"port": a.port, "repo": a.repo}},
+                                  os.environ.get("MASAL_CLAUDE_CHANNEL_TOKEN", ""), None)
+        log["resent"] = True
+    else:
+        issues = GithubIssueRegister(os.environ.get("MASAL_GITHUB_TOKEN", ""))
+        jobs = ChannelProjectJobs({a.project: {"port": a.port, "repo": a.repo}},
+                                  os.environ.get("MASAL_CLAUDE_CHANNEL_TOKEN", ""), issues)
+        try:
+            log["public"] = jobs.public(a.project)
+            issue = jobs.create(a.project, a.text, a.job_id)  # exactly once
+        except IssueError as e:
+            log.update(error=str(e), uncertain=e.uncertain)
+            print(json.dumps(log, ensure_ascii=False))
+            return 2
     log.update(issue=issue.url, body_sha256=issue.body_sha256)
-    print(json.dumps({"issue_created": issue.url}, ensure_ascii=False), flush=True)
+    print(json.dumps({"issue": issue.url, "resent": bool(a.issue_url)}, ensure_ascii=False), flush=True)
 
     deadline = time.monotonic() + a.minutes * 60
     attempts = 0

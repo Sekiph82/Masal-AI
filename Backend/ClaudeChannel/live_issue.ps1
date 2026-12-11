@@ -4,7 +4,9 @@ param(
     [string]$Repo='Sekiph82/FormuLab',
     [ValidateRange(1024,65535)][int]$Port=8792,
     [string]$Workspace=(Join-Path $env:USERPROFILE 'Desktop\FormuLab'),
-    [string]$Text='FormuLab: projenin şu anki durumunu özetle.'
+    [string]$Text='FormuLab: projenin şu anki durumunu özetle.',
+    [string]$IssueUrl='',
+    [string]$JobId=''
 )
 # MAS-010 live run, owner-approved for Sekiph82/FormuLab only: one Issue, one channel job.
 if ($Repo -cne 'Sekiph82/FormuLab') { throw 'MAS-010 approval covers only Sekiph82/FormuLab.' }
@@ -21,18 +23,32 @@ $auth = (& $Claude auth status | Out-String) | ConvertFrom-Json
 if ($auth.loggedIn -ne $true -or $auth.authMethod -ne 'claude.ai') { throw 'Claude Code subscription login required in this shell.' }
 
 $prevGh=$env:MASAL_GITHUB_TOKEN
-if (-not $env:MASAL_GITHUB_TOKEN) {
-    $secure=Read-Host -AsSecureString 'MASAL GitHub token (yalniz FormuLab, Issues: Read and write)'
-    $env:MASAL_GITHUB_TOKEN=[Net.NetworkCredential]::new('', $secure).Password
+if ($IssueUrl) {
+    # Resend an existing Issue to the channel: no GitHub token, no new Issue.
+    if ($IssueUrl -cnotmatch '^https://github\.com/Sekiph82/FormuLab/issues/[1-9][0-9]*$') { throw 'Only a Sekiph82/FormuLab Issue URL is allowed.' }
+    if ($JobId -cnotmatch '^[0-9a-f]{32}$') { throw 'Give the -JobId written in that Issue body (masal-job).' }
+    $jobId=$JobId
+} else {
+    if (-not $env:MASAL_GITHUB_TOKEN) {
+        $secure=Read-Host -AsSecureString 'MASAL GitHub token (yalniz FormuLab, Issues: Read and write)'
+        $env:MASAL_GITHUB_TOKEN=[Net.NetworkCredential]::new('', $secure).Password
+    }
+    $jobId=[Guid]::NewGuid().ToString('N')
 }
-$jobId=[Guid]::NewGuid().ToString('N')
 $common=@('--project',$Project,'--repo',$Repo,'--port',$Port,'--text',$Text,'--job-id',$jobId)
+if ($IssueUrl) { $common+=@('--issue-url',$IssueUrl) }
 Push-Location $Backend
 try { & $Py -3 live_channel_issue.py preview @common } finally { Pop-Location }
 Write-Host ''
-Write-Host "UYARI: $Repo herkese acik. Bu Issue'yu herkes gorebilir." -ForegroundColor Yellow
-if ((Read-Host 'Tek Issue acmak ve Claude kanalina gondermek icin baslat yazin') -cne 'baslat') {
-    $env:MASAL_GITHUB_TOKEN=$prevGh; Write-Host 'Iptal: Issue acilmadi.'; return
+if ($IssueUrl) {
+    if ((Read-Host "Mevcut $IssueUrl kanala yeniden gonderilecek (yeni Issue yok). Onay icin gonder yazin") -cne 'gonder') {
+        Write-Host 'Iptal: kanala gonderilmedi.'; return
+    }
+} else {
+    Write-Host "UYARI: $Repo herkese acik. Bu Issue'yu herkes gorebilir." -ForegroundColor Yellow
+    if ((Read-Host 'Tek Issue acmak ve Claude kanalina gondermek icin baslat yazin') -cne 'baslat') {
+        $env:MASAL_GITHUB_TOKEN=$prevGh; Write-Host 'Iptal: Issue acilmadi.'; return
+    }
 }
 
 $ConfigDir=Join-Path ([IO.Path]::GetTempPath()) ('masal-live-'+[Guid]::NewGuid().ToString('N'))
