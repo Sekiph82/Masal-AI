@@ -15,7 +15,10 @@ if (-not $env:MASAL_DEVICE_TOKEN) { $env:MASAL_DEVICE_TOKEN = Read-Secret "Cihaz
 if ($env:MASAL_DEVICE_TOKEN.Length -lt 32) { throw "Cihaz erisim anahtari en az 32 karakter olmali." }
 
 $env:MASAL_WHISPER_MODEL = Join-Path $voice "faster-whisper-small"
-$env:MASAL_ESPEAK_EXE = Join-Path $voice "espeak-verified-portable-v4\eSpeak NG\espeak-ng.exe"
+$espeakDir = Join-Path $voice "espeak-verified-portable-v4\eSpeak NG"
+$env:MASAL_ESPEAK_EXE = Join-Path $espeakDir "espeak-ng.exe"
+# Tasinabilir eSpeak kayit defteri yolu olmadan veri klasorunu bulamaz ve coker.
+$env:ESPEAK_DATA_PATH = $espeakDir
 $env:TORCH_HOME = Join-Path $voice "torch"
 $env:PYTHONPATH = $voice
 $env:PYTHONIOENCODING = "utf-8"
