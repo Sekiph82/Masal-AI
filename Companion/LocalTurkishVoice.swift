@@ -66,6 +66,11 @@ import WhisperKit
 
     func prepare() async throws { try await local.prepare() }
 
+    func opening() async throws -> Data {
+        try Task.checkCancellation()
+        return try await renderSpeech("Selam baba, naber? Seni çok özledim. Önce bana bir öpücük ver, sonra benden ne istediğini söyle.")
+    }
+
     // Provisioning is explicit: no downloads or external TTS calls in a turn.
     private func fallbackModel() throws -> MossTTSNanoModel? {
         if let moss { return moss }

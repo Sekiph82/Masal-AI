@@ -249,12 +249,26 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Acceptance: Aynı WAV ile tekrar çalıştırılabilen H.264/AAC çıktı, 336×336/25 FPS ve bir video karesi içinde eşleşen akış süreleri. Sessizlik ve konuşma karelerinde farklı ağız pozları gözlenir. Canlı cihaz ve mimik kalitesi kabulü MAS-033/034 kapsamında kalır.
 - Evidence: 2026-12-11 DONE: Sabit DH_live Mini + iki SHA-256 ağırlıkla OSMesa/CPU üzerinden “Baba, naber?” işlendi. H.264 336×336/25 FPS, 62 kare, 2,480 sn video ve 2,479 sn AAC. Sessizlikte kapalı, konuşmada açık poz gözlendi. Görsel kabul ve gerçek iPhone/Watch testi yapılmadı; medya depoya eklenmedi.
 
-#### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
+#### MAS-050 — DH_live Mini Türkçe kapanış ve kimlik korunumu ölçümü
 - Status: OPEN
 - Depends: MAS-048
+- Work: B, P ve M içeren yeni yerel Türkçe WAV ile dört onaylı konuşma profilini yeniden üret. Dudak açıklığını kapanış ve ünlü boyunca zaman çizelgesinde karşılaştır. Aynı karedeki kaynak yüzle gözlük çevresini ve telin görünebildiği ağız bölgesini karşılaştır; nötr sonuçları ve telin seçilemediği örnekleri ayır.
+- Acceptance: Kaynak kare eşleşmesi, kapanış/ünlü zamanları ve kimlik ayrıntıları için açık kabul veya gözlenebilir engel belgelenir. Ücretsiz, çevrimdışı, Duix’siz kalır. Kişisel görüntü ve ses GitHub'a yazılmaz.
+- Evidence: -
+
+#### MAS-033 — Onaylı klipleri DH_live Mini ile gerçek dönüştür ve görsel kaliteyi denetle
+- Status: BLOCKED
+- Depends: MAS-048, MAS-050
 - Work: Onaylı kısa klipleri önce nötrde, sonra diğer ruh hallerinde yerel avatar verisine çevir. MiniMates, ücretsiz bulut GPU veya yeni açık medya yok.
 - Acceptance: Aynı Türkçe sesle B/P/M kapanışı, açık A, gözlük, tel ve mimik kontrolü. Üretilen kişisel medya depoya eklenmez.
-- Evidence: 2026-12-11: Resmî arşivdeki dört model indirildi; üç hazırlık ağırlığı SHA-256 ile sabitlendi. Onaylı nötr klipten CPU ile 336×336, 25 FPS, 154 video karesi ve 77 eşleşen poz kaydı hazırlandı. Orijinal klip değişmedi. Açılma koşulu: güvenli yerel görüntüleyici/renderer ile aynı Türkçe sesin gerçek dudak hareketini üretip B/P/M, açık A, gözlük ve teli gözle doğrulamak. Hazırlanan paket konuşan video değildir. | 2026-12-11 OPEN: MAS-048: yerel renderer ve ilk gerçek Türkçe çıktı artık var. Aynı sesle kalan konuşma profillerini işle ve ağız, gözlük, tel ve mimikleri denetle.
+- Evidence: 2026-12-11: Resmî arşivdeki dört model indirildi; üç hazırlık ağırlığı SHA-256 ile sabitlendi. Onaylı nötr klipten CPU ile 336×336, 25 FPS, 154 video karesi ve 77 eşleşen poz kaydı hazırlandı. Orijinal klip değişmedi. Açılma koşulu: güvenli yerel görüntüleyici/renderer ile aynı Türkçe sesin gerçek dudak hareketini üretip B/P/M, açık A, gözlük ve teli gözle doğrulamak. Hazırlanan paket konuşan video değildir. | 2026-12-11 OPEN: MAS-048: yerel renderer ve ilk gerçek Türkçe çıktı artık var. Aynı sesle kalan konuşma profillerini işle ve ağız, gözlük, tel ve mimikleri denetle. | 2026-12-11 BLOCKED: Nötr, hafif gülümseme, endişeli ve ciddi kaynaklar aynı WAV ile CPU’da gerçek videoya dönüştü. Dördü 62 kare; ses/görüntü 1 ms farkla bitti. Örnek karelerde kapalı ve açık ağız görüldü, ifadeler ayrışıyor; açık ağız karelerinde diş teli güvenilir şekilde seçilemiyor, P/M bu cümlede yok. Açılma koşulu: farklı fonemli örnek ve kaynakla karşılaştırılmış gözlük/tel koruması. Üretim bağlantısı yapılmadı.
+
+#### MAS-049 — iPhone önizlemesinde yerel açılış ve söz kesme
+- Status: DONE
+- Depends: MAS-047
+- Work: Mikrofon açıldıktan sonra onaylı açılış cümlesini Apple Türkçe sesinden, mevcut yerel yedek kurallarını koruyarak söyle. Açılış için uzak bir uç çağırma. Kullanıcı konuşmaya başladığında mevcut tur numarasıyla hazırlanan veya oynayan karşılama iptal edilsin; eski callback yeni tura sızmasın.
+- Acceptance: Kaynakta çağrı yalnız ilk açılışta, mikrofon aktifken ve yerel sesle yapılır. İptal, normal kapanış ve hata geçişleri test edilir; fiziksel iPhone kabulü ve Watch ayrı kalır. IPA/APK ve canlı sağlayıcı çağrısı yok.
+- Evidence: 2026-12-11 DONE: iPhone deney modunda mikrofon başlatıldıktan sonra onaylı Türkçe açılış yerel Apple TTS ve mevcut MOSS yedeğine bağlı; açılış endpointi kullanılmaz. Swift 6.2.4: normal akış, sentez sırasında tur değişimi, oynatma sırasında yeni tur, hata ve görev iptali için 5 kontrol geçti. iOS/watchOS kaynak ayrıştırma ile akış regresyonu geçti; Apple SDK ve gerçek cihaz kabulü yok.
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN

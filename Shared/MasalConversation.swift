@@ -66,8 +66,7 @@ import WatchKit
                     let preparedVAD = try? await MasalLocalVAD.prepare()
                     guard !Task.isCancelled, self.captureID == capture, self.active else { return }
                     self.neuralVAD = preparedVAD
-                    // Experimental text endpoint has no remote opening/TTS route.
-                    self.begin(capture, greet: false)
+                    self.begin(capture, greet: greet)
                     return
                 }
                 #endif
@@ -162,6 +161,26 @@ import WatchKit
                     reply = try await transport.turn(wav: wav, generation: ticket)
                     #endif
                 } else {
+                    #if os(iOS)
+                    if let self, let preview = self.cloudPreview {
+                        guard self.active, self.generation.owns(ticket) else { return }
+                        let id = self.audio.beginQueuedReply()
+                        try await self.generation.playLocalOpening(ticket: ticket, render: {
+                            try await preview.opening()
+                        }, play: { bytes in
+                            try await self.audio.enqueueQueued(bytes, id: id)
+                            try Task.checkCancellation()
+                            guard self.active, self.generation.owns(ticket) else { throw CancellationError() }
+                            self.expression = "welcome"
+                            self.changePhase(.speaking)
+                            try await self.audio.drainQueued(id: id)
+                        })
+                        self.waitingForOpening = false
+                        self.audioRelease = Date().addingTimeInterval(0.15)
+                        self.changePhase(.listening)
+                        return
+                    }
+                    #endif
                     reply = try await transport.opening()
                 }
                 guard !Task.isCancelled, let self, self.active, self.generation.owns(ticket) else { return }
@@ -228,6 +247,7 @@ import WatchKit
 
     private func invalidateSpeech() {
         generation.cancel()
+        waitingForOpening = false
         incoming?.cancel()
         incoming = nil
         if audio.isPlaying { audioRelease = Date().addingTimeInterval(0.15) }
