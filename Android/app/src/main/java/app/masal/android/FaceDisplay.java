@@ -303,7 +303,7 @@ final class FaceDisplay extends FrameLayout {
             float open = q * .026f;
             float jaw = q * .031f;
             // Upper lip lifts too (about a third of the jaw drop), so speech is not lower-lip only.
-            float lift = q * .011f;
+            float upperLift = q * .011f;
             float brow = 0;
             switch (expression) {
                 case "surprise": brow = -.008f; break;
@@ -326,7 +326,7 @@ final class FaceDisplay extends FrameLayout {
                     // Tighter vertical falloff above the lip line keeps the nose and glasses still.
                     float uy = (y - cy) / .032f;
                     float upperMask = (float) Math.exp(-(dx * dx * 1.65 + uy * uy * 1.4));
-                    float shiftY = jaw * mask * lower - lift * upperMask * (1 - lower);
+                    float shiftY = jaw * mask * lower - upperLift * upperMask * (1 - lower);
                     float shiftX = (x - cx) * (width - 1) * .42f * mask * q;
                     // Expressive forehead motion deliberately cuts off above the glasses rim.
                     if (y < .363f && y > .265f) {
