@@ -25,3 +25,9 @@ hf download aufklarer/MOSS-TTS-Nano-100M-CoreML --revision fdef5dc64de5b68b126d6
 
 - Silero modeli: `--masal-silero-model /…/silero-model/silero-vad-unified-256ms-v6.2.1.mlmodelc`. MOSS: `--masal-moss-model /…/moss-model`. Kullanıcı kaydı için encoder gerekmez; klonlama dahil değil.
 - SPM sabitlemeleri: [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/21da845be254c736aa7f02e68e0b5e129f8deb6f), [speech-swift](https://github.com/soniqo/speech-swift/tree/1318a06ac39b401b565f8877d48408e49c8f0c41). Alt bağımlılıklarda çift paket kimliği oluşmasın diye WhisperKit aynı 1.1.1 sürümünde eski canonical giriş adresiyle çözülür.
+
+## Türkçe yanıt parçaları (MAS-046)
+
+`Shared/MasalSpeechSegments.swift` cümlelerin model akışında farklı paketlere bölünmesine dayanır. Cümle noktalamasını, Türkçe kısaltmaları, sayıları ve alıntıları korur, uzun metni sözcük sınırından böler. Denetim başlığını (`MIMIK:`) ayırmak çağıranın işidir. Tamamlanma olayı alınırsa son metin bir defa okunabilir; ağ hatasında, kesmede veya yeni nesilde kalan tampon atılır.
+
+`bash Tools/check_speech_segments.sh` yerel Swift testidir. Bu parça henüz `MasalCloudVoicePreview` ses oynatıcısına bağlı değil; ilk cümleyi kullanıcıya erken duyurma ve saat aktarımı MAS-034'te kalır.

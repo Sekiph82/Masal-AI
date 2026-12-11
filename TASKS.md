@@ -251,10 +251,17 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 
 #### MAS-034 — iPhone ve Series 7 uçtan uca konuşma, video ve iptal
 - Status: OPEN
-- Depends: MAS-032, MAS-033
-- Work: Sert harcama ve hız sınırı, parçalı TTS, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
+- Depends: MAS-032, MAS-033, MAS-046
+- Work: Sert harcama ve hız sınırı, cümle bölücüyü gerçek TTS akışına bağlama, DH_live Mini oynatma ve WatchConnectivity taşıması. İlk sesi ve görüntüyü ölç; araya girince eski tura ait medyayı at. Kilitli iPhone, mobil veri ve kapalı laptopu dene.
 - Acceptance: Gerçek saatten yeni soru, uygun yeni ses ve video, doğru mimik, kesintide tekrar etmeme. Apple derleme/imza ve sağlayıcıyı canlı açma izinleri korunur.
 - Evidence: -
+
+#### MAS-046 — Türkçe akışı konuşulabilir bölümlere ayır
+- Status: DONE
+- Depends: MAS-032
+- Work: MAS-034'ün DH_live ve Watch gerektirmeyen kısmını ayır. Birden fazla akış parçasında tamamlanan cümleyi gecikmeden kuyruklayacak saf Swift bileşen yaz. Türkçe kısaltma, sayı/sürüm, tırnak, uzun metin, son eksik cümle ve kesmede gecikmiş veri için sentetik test ekle.
+- Acceptance: Bitmemiş son parça veya iptalden sonra gelen metin ses kuyruğuna verilmez; başarılı bitişte kuyrukta kalan metin bir kez çıkabilir. Claude çağrısı, gerçek TTS akışı, avatar ve Watch teslimi bu göreve dahil değil.
+- Evidence: 2026-12-11 DONE: Swift 6.2.4 üzerinde yedi örnekte karakter akışı ve tüm iki parça sınırları, Türkçe kısaltma/sayı/alıntı, iptal, uzun cevap ve UTF-8 bütçesi geçti. TTS/Watch akışına henüz bağlı değil.
 
 ### Sprint 5.2 — Ücretsiz iPhone ses katmanı
 
