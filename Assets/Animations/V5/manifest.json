@@ -1,0 +1,116 @@
+{
+  "format_version": 1,
+  "resolution": [
+    336,
+    336
+  ],
+  "fps": 30,
+  "duration_ms": 3000,
+  "frames_per_clip": 90,
+  "loop": true,
+  "audio": false,
+  "first_and_last_frame_same": true,
+  "assets": [
+    {
+      "id": "listening",
+      "name": "Dinliyor",
+      "motion": "Ufak onay baş hareketi ve yumuşak kırpma",
+      "source": "3x3 image / row 1, column 1",
+      "video": "listening.mp4",
+      "sha256": "827f14cdc89c24d187514213bd7ee7cd3284b398d2c3702fa2123ff1951ed11b"
+    },
+    {
+      "id": "thinking",
+      "name": "Düşünüyor",
+      "motion": "Yukarıya bakan gözlerle kısa yana eğilme",
+      "source": "3x3 image / row 1, column 2",
+      "video": "thinking.mp4",
+      "sha256": "09b18908d9115f9abfd123655860ef45406e7c8cc4c03f022aa3cd8402e6af1f"
+    },
+    {
+      "id": "speech_ready",
+      "name": "Konuşmaya hazır",
+      "motion": "Dudaklar sabit; nefes alıp kaşlarını kaldırır",
+      "source": "3x3 image / row 1, column 3",
+      "video": "speech_ready.mp4",
+      "sha256": "99fe7d42ff735d55d0da80961ced95ef65b869d9e26956e2195cd8f15f681c39"
+    },
+    {
+      "id": "soft_smile",
+      "name": "Hafif gülümseme",
+      "motion": "Yanaklar ve ağız köşeleri hafifçe yükselir",
+      "source": "3x3 image / row 2, column 1",
+      "video": "soft_smile.mp4",
+      "sha256": "da4683288cd32d5c841f7ff16e4c3c100a7f343224160ebf3cbec6c0a4ada840"
+    },
+    {
+      "id": "joy",
+      "name": "Neşe",
+      "motion": "Omuz, yanak ve gözlerle iki kısa sevinç vurgusu",
+      "source": "3x3 image / row 2, column 2",
+      "video": "joy.mp4",
+      "sha256": "a50e42fa55c93c958feed15a36e7684cf698ed95a23fab12bad48313fbe743aa"
+    },
+    {
+      "id": "surprise",
+      "name": "Şaşkınlık",
+      "motion": "Kısa geri çekilme, kaşların kalkması ve gözlerin açılması",
+      "source": "3x3 image / row 2, column 3",
+      "video": "surprise.mp4",
+      "sha256": "0cdfb903a8fdac64603d80468cab0e2e1300c2df62f27dc7f4e0b81b5f120d64"
+    },
+    {
+      "id": "serious",
+      "name": "Ciddiyet",
+      "motion": "Sakin, tek ölçülü baş hareketi ve kaşların hafif çatılması",
+      "source": "3x3 image / row 3, column 1",
+      "video": "serious.mp4",
+      "sha256": "a2ed0393c16c73287c62d22331629fb3ee69e79886ed816040c676d5dbed8966"
+    },
+    {
+      "id": "concern",
+      "name": "Endişe",
+      "motion": "Baş hafifçe yana eğilir, kaşların içi yükselir",
+      "source": "3x3 image / row 3, column 2",
+      "video": "concern.mp4",
+      "sha256": "add3995fcdc01ce4a107312b63c99f121321a6b54fd8c8f1006933c3cb9578d5"
+    },
+    {
+      "id": "sad",
+      "name": "Üzüntü",
+      "motion": "Bakış aşağıda; baş hafifçe eğilip geri döner",
+      "source": "3x3 image / row 3, column 3",
+      "video": "sad.mp4",
+      "sha256": "8e369c08af22d5047416746723b9a0851090c11949666028171dc2ef5e57612f"
+    },
+    {
+      "id": "smile_wink",
+      "name": "Gülen göz kırpma",
+      "motion": "Gülümseme korunur; görüntünün sol gözü kapanır",
+      "source": "triptych / center",
+      "video": "smile_wink.mp4",
+      "sha256": "aac62a213a639498a1cdec3a605e6665dacf2b1bf65c902611018cbd6f20b1fb"
+    },
+    {
+      "id": "idle_wink_neutral",
+      "name": "Nötr tek göz kırpma",
+      "motion": "Onaylı tek göz kırpma; yalnızca bekleme sırasında",
+      "source": "Preview/Tek_Goz_Notr.mp4",
+      "video": "idle_wink_neutral.mp4",
+      "preview_file": "Tek_Goz_Notr.mp4",
+      "sha256": "64a4041be9021569e068470500ddae08856ff8baeffa9fb9cb6e59fd0cfba490"
+    },
+    {
+      "id": "idle_wink_smile",
+      "name": "Gülümseyen tek göz kırpma",
+      "motion": "Onaylı tek göz kırpma; yalnızca bekleme sırasında",
+      "source": "Preview/Tek_Goz_Gulumseme.mp4",
+      "video": "idle_wink_smile.mp4",
+      "preview_file": "Tek_Goz_Gulumseme.mp4",
+      "sha256": "9c560c41456299edf5b9529b055e4d32c5b675146797ae7bf2cb12903ff767c7"
+    }
+  ],
+  "set": "V4",
+  "review": "Şaşkınlık ve konuşmaya hazır için son düzenlemeler içerilir. İlk entegrasyon aşaması için kabul edildi.",
+  "neutral_anchor": "listening.mp4 frame 0; every clip starts and ends on it"
+}
