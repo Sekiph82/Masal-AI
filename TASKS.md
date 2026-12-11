@@ -105,11 +105,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: 2026-12-08 DONE: Docs/PrivateConnectivity.md: önce güvenilen ev LAN HTTPS, sonra telefonlar için özel Tailscale Serve önerisi; saat için dört bağlantı senaryosu ve iPhone aktarması ayrı. Ağ ayarı değiştirilmedi.
 
 #### MAS-013 — Özel erişimi etkinleştir ve iptali test et
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-012
 - Work: Seçilen yöntem, etkilenen hesaplar ve portlar gösterildikten sonra yalnız onaylanan cihazlarla eşle. Doğru anahtar/yanlış anahtar, erişim iptali, dış ağ, kopma ve yeniden bağlanmayı doğrula. Kayıtlar token/telefon numarası içermesin.
 - Acceptance: Açılma koşulu: kullanıcının dar kapsamlı ağ/eşleştirme onayı. Servis internete doğrudan açık değil ve iptal edilince erişim kesilir.
-- Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni. | 2026-12-11 OPEN: Sahip onayı (sohbet): ev LAN HTTPS + dış ağ için özel Tailscale Serve (Funnel ve genel port yok). Yalnız sahibin onayladığı cihazlar eşlenir; hesap/port bilgisi uygulamadan önce gösterilir.
+- Evidence: Beklenen sahip kararı: seçilecek özel erişim yöntemi ve cihaz eşleştirme izni. | 2026-12-11 OPEN: Sahip onayı (sohbet): ev LAN HTTPS + dış ağ için özel Tailscale Serve (Funnel ve genel port yok). Yalnız sahibin onayladığı cihazlar eşlenir; hesap/port bilgisi uygulamadan önce gösterilir. | 2026-12-11 DONE: Tailscale Serve (yalnız tailnet, Funnel/port yönlendirme yok) masal-host → 127.0.0.1:8047; LAN CA sahip kararıyla kapsam dışı. Gerçek MASAL auth katmanı (access_probe.py) Windows'tan tailnet HTTPS: doğru anahtar 200, yanlış 401, sertifika geçerli. iPhone ve Android: ev Wi-Fi ve hücresel 501 (servise ulaştı); Tailscale kapalı: iPhone ERR_NAME_NOT_RESOLVED, Android NXDOMAIN; genel DNS'te adres yok. iPhone konsoldan kaldırıldı: girişsiz erişim yok, yeniden girişte 501. Uygulama içi davranış MAS-025/026'da. Deneme servisi kapatıldı, anahtar dosyası silindi.
 
 #### MAS-014 — Zayıf bağlantı ve geç yanıtları sınat
 - Status: DONE

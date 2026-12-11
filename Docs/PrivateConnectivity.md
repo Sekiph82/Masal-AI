@@ -17,3 +17,11 @@
 5. Geri alma: Serve'i devre dışı bırak, cihaz erişimini kaldır ve gerekirse uygulama anahtarını döndür. Port, sertifika, VPN ve test cihazı için sahibi onaylamadan uygulanacak değişiklik yoktur.
 
 Kaynaklar: [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve), [desteklenen cihazların kurulum listesi](https://tailscale.com/docs/install), [Apple Watch'u iPhone olmadan kullanma](https://support.apple.com/en-ae/guide/watch/apd0443fb403/26/watchos/26), [WatchConnectivity veri aktarımı](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity).
+
+## Uygulanan kurulum (MAS-013, 2026-12-11)
+
+- Sahip onayı: yalnız Tailscale Serve; ev LAN'ı için ayrı sertifika otoritesi kurulmadı (Tailscale evde doğrudan LAN yolunu kullanıyor).
+- Windows: Tailscale 1.106.4 (winget, resmî paket), makine adı `masal-host`. Tailnet adı rastgele; MagicDNS açık, HTTPS sertifikaları açık. Sertifika adı kamu kaydında görünür, kişisel ad içermez.
+- Yayın: `tailscale serve --bg --https=443 http://127.0.0.1:8047` → `https://masal-host.<tailnet>.ts.net/` yalnız tailnet içinde. MASAL servisi loopback'te kalır (varsayılan port 8047, `--bind` değiştirilmez). Funnel, modem port yönlendirme, çıkış düğümü ve elle güvenlik duvarı değişikliği yok.
+- Erişim denemesi: `Backend/access_probe.py` gerçek `server()` ve anahtar kontrolünü sabit yanıtla çalıştırır; anahtar her koşuda yeniden üretilir, yalnız kullanıcı dosyasına yazılır.
+- Geri alma: `tailscale serve --https=443 off` (ya da `tailscale serve reset`); cihazı konsoldan kaldır; gerekirse `MASAL_DEVICE_TOKEN`'ı döndür; istenirse Tailscale'i kaldır.
