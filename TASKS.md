@@ -80,11 +80,11 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: Birim düzeyinde önizleme, iptal ve tekrar testleri mevcut. | 2026-12-08 DONE: Gerçek localhost HTTP + sahte GitHub/Claude testleri geçti. Yanlış oturum, görünürlük değişimi ve iptal yazmadı; tekrar aynı Issue kimliğini doğru projeye verdi. Harici servis çağrılmadı.
 
 #### MAS-010 — Bir canlı abonelik görevini doğrula
-- Status: IN PROGRESS
+- Status: DONE
 - Depends: MAS-009
 - Work: Kota yenilendiğinde izin verilen test reposunda zararsız görev metni ve görünürlüğü kullanıcıya göster. Onaydan sonra tek test Issue'su aç ve linkin beklenen Claude oturumuna ulaştığını doğrula. Canlı edit, commit, merge veya build yetkisi verme.
 - Acceptance: Açılma koşulu: test repo/görev/onay ve kullanılabilir Claude kotası. Tek Issue, bir kanal alımı, doğru repo ve işlem sınırı; sahte uç kanıt sayılmaz.
-- Evidence: Beklenen sahip kararı: canlı Issue metni, test deposu ve kullanılabilir Claude kotası. | 2026-12-11 OPEN: Sahip onayı (sohbet): test deposu Sekiph82/FormuLab, tek Issue metni 'projenin şu anki durumunu özetle'. Yalnız tek Issue + kanal alımı; edit, commit, merge, build yetkisi yok. Claude kotası kullanılabilir olduğunda çalıştırılır.
+- Evidence: Beklenen sahip kararı: canlı Issue metni, test deposu ve kullanılabilir Claude kotası. | 2026-12-11 OPEN: Sahip onayı (sohbet): test deposu Sekiph82/FormuLab, tek Issue metni 'projenin şu anki durumunu özetle'. Yalnız tek Issue + kanal alımı; edit, commit, merge, build yetkisi yok. Claude kotası kullanılabilir olduğunda çalıştırılır. | 2026-12-11 DONE: Canlı: Sekiph82/FormuLab#20 tek Issue (herkese açık, yorum yok, gövde SHA-256 7cb7a5b2… değişmedi), üretim GithubIssueRegister+ChannelProjectJobs ile; STT atlandı, metin elle onaylandı. 1. kanal teslimi: alıcı Claude gh çıktısını cp1252 çözdü (1200c6c0…, yerelde yeniden üretildi), doğru şekilde blocked dedi. Düzeltme: kanal mesajına ham UTF-8 node özet komutu (e67682d). 2. teslim aynı Issue/iş 85d978b7 ile: channel_accepted, özet eşleşti, report_masal done; FormuLab'da yalnız okuma, dosya/commit/yorum yok. Backend 30/30 test.
 
 ## M3 — Özel bağlantı ve cihaz işlevleri
 
