@@ -24,6 +24,19 @@ class Issue:
     body_sha256: str
 
 
+def issue_payload(utterance: str, job_id: str) -> tuple[str, str]:
+    """Exact Issue title and body; previews and create() share this."""
+    title="MASAL: "+re.sub(r"\s+"," ",utterance).strip()[:95]
+    # The raw transcript stays plain quoted text. Exact issue body is checked
+    # by the approved handoff, not later comments.
+    request="\n".join("> "+x for x in utterance[:1600].splitlines())
+    request=request.replace("@","＠")
+    body=("# Onaylanmış görev\n\n"+request+
+          "\n\nKonuşma çözümü kullanıcı tarafından sesli onaylandı. Başka iş veya yayın yetkisi vermez.\n"+
+          f"\n<!-- masal-job:{job_id} -->\n")
+    return title.replace("@","＠"),body
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -62,15 +75,8 @@ class GithubIssueRegister:
         return visibility=="public"
 
     def create(self,repo,utterance,job_id):
-        title="MASAL: "+re.sub(r"\s+"," ",utterance).strip()[:95]
-        # The raw transcript stays plain quoted text. Exact issue body is checked
-        # by the approved handoff, not later comments.
-        request="\n".join("> "+x for x in utterance[:1600].splitlines())
-        request=request.replace("@","＠")
-        body=("# Onaylanmış görev\n\n"+request+
-              "\n\nKonuşma çözümü kullanıcı tarafından sesli onaylandı. Başka iş veya yayın yetkisi vermez.\n"+
-              f"\n<!-- masal-job:{job_id} -->\n")
-        receipt=self._request(repo,{"title":title.replace("@","＠"),"body":body})
+        title,body=issue_payload(utterance,job_id)
+        receipt=self._request(repo,{"title":title,"body":body})
         url=receipt.get("html_url")
         m=ISSUE_URL.fullmatch(url) if isinstance(url,str) else None
         if not m or m[1].casefold()!=repo.casefold() or receipt.get("number")!=int(m[2]):

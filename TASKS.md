@@ -80,7 +80,7 @@ Kapsam: Windows arka ucu, iPhone, Android ve Apple Watch Series 7. Huawei, Claud
 - Evidence: Birim düzeyinde önizleme, iptal ve tekrar testleri mevcut. | 2026-12-08 DONE: Gerçek localhost HTTP + sahte GitHub/Claude testleri geçti. Yanlış oturum, görünürlük değişimi ve iptal yazmadı; tekrar aynı Issue kimliğini doğru projeye verdi. Harici servis çağrılmadı.
 
 #### MAS-010 — Bir canlı abonelik görevini doğrula
-- Status: OPEN
+- Status: IN PROGRESS
 - Depends: MAS-009
 - Work: Kota yenilendiğinde izin verilen test reposunda zararsız görev metni ve görünürlüğü kullanıcıya göster. Onaydan sonra tek test Issue'su aç ve linkin beklenen Claude oturumuna ulaştığını doğrula. Canlı edit, commit, merge veya build yetkisi verme.
 - Acceptance: Açılma koşulu: test repo/görev/onay ve kullanılabilir Claude kotası. Tek Issue, bir kanal alımı, doğru repo ve işlem sınırı; sahte uç kanıt sayılmaz.

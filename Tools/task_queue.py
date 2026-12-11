@@ -99,6 +99,8 @@ def write(path: Path, old: str, new: str) -> None:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--file", type=Path, default=DEFAULT)
     sub = p.add_subparsers(required=True, dest="cmd")
