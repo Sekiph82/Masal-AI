@@ -9,3 +9,7 @@
 5. Hazır iş yoksa veya yalnız onay/harici engel kaldıysa işi durmuş gibi gizleme. Nedenini Activity'ye kaydet, işi otomatik olarak tekrar tekrar açma; mevcut kota/bağlantı takibini ve yeni kullanıcı yönlendirmesini kullan. Gerçek bir çalışanın işi hâlâ devam ediyorsa yeni birini başlatma.
 
 CLI seçme ve kayıt aracıdır; tek başına kod yazmaz veya dış sistemlere işlem yaptırmaz. Aktif oturum hazır işleri ara vermeden sırayla yürütür. Saatlik Dot kontrolü yalnız bir oturum kesilirse kaldığı yerden devam etmek içindir; Claude Desktop/Channels yerine geçmez. Açık ama bağımlı işler, hazır iş sayılmaz. Saatlik döngü hazır görev yokken de açık kalır. Yalnız yeni çalışılabilir iş veya değişen engel aranır; hazır görev yoksa sessizce sonraki çalışmayı bekler. Aynı engel kanıt olmadan yeniden açılmaz. Duix, kullanıcı yeniden gündeme getirene kadar beklemededir. Otomatik paketleme başlatılmaz.
+
+## Bitiş kuralı
+
+Sırada başlanabilir iş kalmaması bitiş değildir. `OPEN`, `IN PROGRESS`, `BLOCKED` veya `OWNER APPROVAL` varsa döngü sessizce açık kalır. Doğrulanmış `TASKS.md` içindeki bütün görevler `DONE` olduğunda tek nihai rapor (görev sayısı, başlıca sonuçlar, doğrulamalar ve son commit) gönderilir; gönderimden sonra saatlik döngü kapatılır.
