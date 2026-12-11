@@ -170,6 +170,11 @@ enum MasalWAV {
     private var playbackFormat: AVAudioFormat?
     private var ownsSession = false
     private var queued = MasalQueuedAudio()
+    // iOS may stop the engine right after start (voice processing / route change).
+    // Without a restart the microphone stays dead and replies cannot play.
+    private var onInput: (@MainActor ([Int16]) -> Void)?
+    private var configObserver: NSObjectProtocol?
+    private var recoveries: [Date] = []
 
     var isPlaying: Bool { playback?.isPlaying ?? false }
     var elapsed: Double? {
@@ -181,6 +186,7 @@ enum MasalWAV {
 
     func start(input: @escaping @MainActor ([Int16]) -> Void) throws {
         stop()
+        onInput = input
         let session = AVAudioSession.sharedInstance()
         #if os(iOS)
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
@@ -214,6 +220,11 @@ enum MasalWAV {
             self.playbackFormat = playbackFormat
             engine.prepare()
             try engine.start()
+            configObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.recoverEngine() }
+            }
         } catch {
             stop()
             throw error
@@ -268,7 +279,20 @@ enum MasalWAV {
         playback?.stop()
     }
 
+    private func recoverEngine() {
+        guard let engine, !engine.isRunning, let input = onInput else { return }
+        let now = Date()
+        recoveries = recoveries.filter { now.timeIntervalSince($0) < 10 } + [now]
+        guard recoveries.count <= 3 else { return }
+        do { try engine.start() } catch {
+            // Rebuild the graph; keep the callback so listening resumes.
+            try? start(input: input)
+        }
+    }
+
     func stop() {
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
+        configObserver = nil
         stopSpeech()
         if let engine {
             engine.inputNode.removeTap(onBus: 0)
