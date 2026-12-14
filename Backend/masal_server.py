@@ -160,6 +160,7 @@ class WhisperLocal:
         if rate != 16000:
             raise InputError("recognizer needs 16 kHz")
         samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+        samples = self.level(samples)
         log = getattr(STAGES, "log", None)
         if log is not None:
             log.append(f"heard {len(samples) / 16000:.1f}")
@@ -168,7 +169,25 @@ class WhisperLocal:
             if log is not None and time.monotonic() - asked >= 0.1:
                 log.append(f"stt-queue {time.monotonic() - asked:.1f}")  # waited for another transcription
             segments, _ = self.model.transcribe(samples, language="tr", **self.OPTIONS)
-            return " ".join(x.text.strip() for x in segments).strip()[:1600]
+            return " ".join(x.text.strip() for x in segments if self.trusted(x)).strip()[:1600]
+
+    @staticmethod
+    def level(samples):
+        """Raise quiet input (the watch has no automatic gain once voice processing is off).
+        Whisper invents text, often religious or subtitle lines, on very quiet short clips."""
+        import numpy as np
+        if samples.size == 0:
+            return samples
+        peak = float(np.percentile(np.abs(samples), 99.9))
+        if peak < 1e-4:
+            return samples
+        gain = min(20.0, 0.5 / peak)
+        return np.clip(samples * gain, -1.0, 1.0) if gain > 1.0 else samples
+
+    @staticmethod
+    def trusted(segment) -> bool:
+        """Whisper's own silence rule: drop a segment that is probably not speech and decoded poorly."""
+        return not (getattr(segment, "no_speech_prob", 0.0) > 0.6 and getattr(segment, "avg_logprob", 0.0) < -1.0)
 
 
 CLAUDE_INSTRUCTIONS = " ".join((

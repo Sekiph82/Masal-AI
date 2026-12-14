@@ -57,3 +57,19 @@ class ClaudeConversationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhisperLevelTest(unittest.TestCase):
+    def test_quiet_input_is_raised_and_loud_input_kept(self):
+        import numpy as np
+        from masal_server import WhisperLocal
+        quiet = np.full(1600, 0.02, dtype=np.float32)
+        self.assertAlmostEqual(float(WhisperLocal.level(quiet).max()), 0.4, places=3)  # capped at 20x
+        loud = np.full(1600, 0.8, dtype=np.float32)
+        self.assertTrue(np.array_equal(WhisperLocal.level(loud), loud))
+
+    def test_untrusted_segment_is_dropped(self):
+        from masal_server import WhisperLocal
+        self.assertFalse(WhisperLocal.trusted(SimpleNamespace(no_speech_prob=0.9, avg_logprob=-1.5)))
+        self.assertTrue(WhisperLocal.trusted(SimpleNamespace(no_speech_prob=0.9, avg_logprob=-0.3)))
+        self.assertTrue(WhisperLocal.trusted(SimpleNamespace(no_speech_prob=0.1, avg_logprob=-1.5)))
