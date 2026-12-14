@@ -26,7 +26,7 @@ WEIGHTS = {
     "checkpoint/lstm/lstm_model_epoch_325.pkl": "aa85f6973b541f1bd3075301ed9fd000d4556858ceb0948afd9766874db15b67",
 }
 FPS = 25
-MOUTH_GAIN = float(os.environ.get("MASAL_DH_MOUTH", "1.8"))
+MOUTH_GAIN = float(os.environ.get("MASAL_DH_MOUTH", "1.2"))
 CHUNK = 25  # one second of phone video per H.264 chunk
 OUT_W, OUT_H = 360, 640
 WATCH_W, WATCH_H = 240, 426

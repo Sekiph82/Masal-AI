@@ -45,7 +45,10 @@ $dh = Join-Path $PSScriptRoot "..\_yerel\dh_live"
 if ($env:MASAL_FACE -ne "off" -and (Test-Path (Join-Path $dh "work\listening\assets\combined_data.json.gz"))) {
     $env:MASAL_DH_PYTHON = Join-Path $dh "venv\Scripts\python.exe"
     $env:MASAL_DH_UPSTREAM = Join-Path $dh "upstream"
-    $env:MASAL_DH_AVATAR = Join-Path $dh "work\listening\assets"
+    # listening_own: same face, but the open-mouth reference is Masal's own mouth (from sleepy.mp4)
+    # instead of DH_live's stock smiling-teeth sample; prepared locally, never committed.
+    $own = Join-Path $dh "work\listening_own\assets"
+    $env:MASAL_DH_AVATAR = if (Test-Path (Join-Path $own "combined_data.json.gz")) { $own } else { Join-Path $dh "work\listening\assets" }
 }
 
 Write-Host "MASAL sunucusu 127.0.0.1:8047 uzerinde aciliyor (Tailscale: https://masal-host.tail60be04.ts.net). Durdurmak icin Ctrl+C."
