@@ -198,6 +198,9 @@ class Renderer:
 
 
 def main():
+    if os.name == "nt":  # above normal, like the server: replies must not wait for other busy work
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x8000)
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--upstream", type=Path, required=True)
     cli.add_argument("--avatar", type=Path, required=True)
