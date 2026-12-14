@@ -159,6 +159,27 @@ import ContactsUI
             }
             #endif
         }
+        #if os(watchOS)
+        .overlay(alignment: .bottom) {
+            // Small microphone level bar while listening; the tick marks the speech threshold.
+            if model.phase == .listening {
+                GeometryReader { geo in
+                    let full = geo.size.width
+                    let scale = 4 * MasalSpeechGate.floor  // threshold sits at a quarter of the bar
+                    let fill = min(1, model.micLevel / scale)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.black.opacity(0.45))
+                        Capsule().fill(model.micLevel >= MasalSpeechGate.floor ? Color.green : Color.white.opacity(0.7))
+                            .frame(width: max(4, full * fill))
+                        Rectangle().fill(Color.yellow).frame(width: 2).offset(x: full / 4 - 1)
+                    }
+                }
+                .frame(width: 90, height: 6)
+                .padding(.bottom, 6)
+                .accessibilityHidden(true)
+            }
+        }
+        #endif
         .ignoresSafeArea()
         .background(Color.black)
         .contentShape(Rectangle())

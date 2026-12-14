@@ -44,6 +44,12 @@ private final class MicResampler: @unchecked Sendable {
 
 struct MasalSpeechGate {
     enum Event { case none, began, complete(Data) }
+    #if os(watchOS)
+    /// Half the phone's level: the watch microphone has no automatic gain without voice processing.
+    static let floor = 0.0065
+    #else
+    static let floor = 0.013
+    #endif
     private let preRoll = 4_000 // 250 ms @ 16k.
     private var leading = [Int16]()
     private var speech = [Int16]()
@@ -61,7 +67,7 @@ struct MasalSpeechGate {
         if let voiceProbability {
             loud = voiceProbability >= (active ? 0.35 : (speaking ? 0.70 : 0.55))
         } else {
-            loud = sqrt(sum / Double(pcm.count)) >= (speaking ? 0.024 : 0.013)
+            loud = sqrt(sum / Double(pcm.count)) >= (speaking ? 0.024 : Self.floor)
         }
         if !active {
             leading.append(contentsOf: pcm)

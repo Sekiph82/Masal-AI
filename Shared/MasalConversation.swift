@@ -35,6 +35,21 @@ import WatchKit
     private let glucoseReader = MasalGlucoseReader()
     #endif
     private var microphone = MasalSpeechGate()
+    #if os(watchOS)
+    /// Microphone loudness (RMS, 0...1) for the watch's small level bar, about 10 times a second.
+    @Published private(set) var micLevel: Double = 0
+    private var levelTick = 0
+
+    private func showLevel(_ pcm: [Int16]) {
+        levelTick += 1
+        guard levelTick % 4 == 0, !pcm.isEmpty else { return }
+        let sum = pcm.reduce(0.0) { total, value in
+            let v = Double(value) / 32768.0
+            return total + v * v
+        }
+        micLevel = sqrt(sum / Double(pcm.count))
+    }
+    #endif
     private var transport: MasalVoiceTransport?
     private var configuration: MasalPrivateConfiguration?
     private var incoming: Task<Void, Never>?
@@ -133,11 +148,16 @@ import WatchKit
         // after its last buffer until it is stopped, which muted the watch for good.
         if phase == .speaking || audio.effectPlaying || Date() < audioRelease {
             microphone = MasalSpeechGate()
+            micLevel = 0
             return
         }
+        showLevel(pcm)
+        // Never "speaking" here (see above); the stale isPlaying raised the threshold.
+        let speaking = false
+        #else
+        let speaking = audio.isPlaying || audio.effectPlaying || Date() < audioRelease
         #endif
-        switch microphone.accept(pcm, speaking: audio.isPlaying || audio.effectPlaying || Date() < audioRelease,
-                                 voiceProbability: voiceProbability) {
+        switch microphone.accept(pcm, speaking: speaking, voiceProbability: voiceProbability) {
         case .none:
             return
         case .began:
