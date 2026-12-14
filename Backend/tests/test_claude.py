@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import datetime
 from types import SimpleNamespace
 
 from masal_server import ClaudeConversation, ProviderError
@@ -35,6 +36,11 @@ class ClaudeConversationTest(unittest.TestCase):
             {"role": "user", "content": "Nasılsın?"}])
         self.assertEqual(call["output_config"]["format"]["type"], "json_schema")
         self.assertNotIn("ChatGPT", call["system"])
+
+    def test_system_prompt_carries_turkish_date_and_time(self):
+        fake = FakeClient(reply(json.dumps({"text": "Pazartesi.", "expression": "neutral"})))
+        ClaudeConversation("m", fake, now=lambda: datetime(2026, 12, 14, 14, 5))("Bugün günlerden ne?", [])
+        self.assertIn("14 Aralık 2026 Pazartesi, saat 14:05", fake.calls[0]["system"])
 
     def test_unknown_expression_falls_back_to_neutral_and_text_is_capped(self):
         fake = FakeClient(reply(json.dumps({"text": "a" * 900, "expression": "angry"})))

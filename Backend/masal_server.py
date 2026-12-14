@@ -96,6 +96,17 @@ def parse_local_command(utterance: str) -> tuple[str, str]:
     return spoken, "none"
 
 
+TR_DAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+TR_MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos",
+             "Eylül", "Ekim", "Kasım", "Aralık")
+
+
+def today_line(now: datetime) -> str:
+    """Date and time for the AI, so 'bugün günlerden ne' has an answer."""
+    return (f"Şu an: {now.day} {TR_MONTHS[now.month - 1]} {now.year} {TR_DAYS[now.weekday()]}, "
+            f"saat {now:%H:%M}. Tarih, gün veya saat sorulursa bunu kullan.")
+
+
 def clock_reply(now: datetime) -> str:
     return f"Saat {now.hour}." if now.minute == 0 else f"Saat {now.hour}, {now.minute}."
 
@@ -184,7 +195,8 @@ CLAUDE_REPLY_SCHEMA = {
 class ClaudeConversation:
     """Claude Messages API with the owner's key (ANTHROPIC_API_KEY). Only transcript text and the short
     in-memory history are sent; audio, contacts, calendar and health values never reach this call."""
-    def __init__(self, model: str, client=None):
+    def __init__(self, model: str, client=None, now=None):
+        self.now = now or (lambda: datetime.now().astimezone())
         if client is None:
             import anthropic
             client = anthropic.Anthropic(timeout=40.0, max_retries=1)
@@ -199,7 +211,7 @@ class ClaudeConversation:
             reply = self.client.beta.messages.create(
                 model=self.model,
                 max_tokens=2000,
-                system=CLAUDE_INSTRUCTIONS,
+                system=CLAUDE_INSTRUCTIONS + "\n\n" + today_line(self.now()),
                 messages=messages,
                 output_config={"effort": "low",
                                "format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}},
