@@ -83,22 +83,27 @@ class Flow(unittest.TestCase):
         r = self.app.turn(self.id, b64(voice()))
         self.assertEqual(r['visemes'][0]['shape'], 'O')
 
-    def test_face_frames_stream_from_disk_and_watch_gets_half_rate(self):
+    def test_face_chunks_stream_from_disk_and_watch_gets_jpeg_frames(self):
         import masal_server
         face = masal_server.DHLiveFace('python', 'w.py', 'u', 'a')
         folder = face.root / ('b' * 32)
-        (folder / 'p').mkdir(parents=True)
+        (folder / 'c').mkdir(parents=True)
         (folder / 'w').mkdir()
         face.jobs['b' * 32] = {'dir': folder, 'pinned': False, 'failed': False}
         for n in range(3):
-            (folder / 'p' / f'{n}.jpg').write_bytes(b'p%d' % n)
+            (folder / 'c' / f'{n}.mp4').write_bytes(b'c%d' % n)
+        # chunk 2 is still being written: list.csv names only the finished ones
+        (folder / 'c' / 'list.csv').write_text('0.mp4,0,1\n1.mp4,1,2\n')
         (folder / 'w' / '0.jpg').write_bytes(b'w0')
         got = face.frames('b' * 32, 1, False)
-        self.assertEqual(([base64.b64decode(x) for x in got['frames']], got['done']), ([b'p1', b'p2'], False))
-        (folder / 'done').write_text('3')
-        self.assertEqual(face.frames('b' * 32, 3, False), {'frames': [], 'done': True})
+        self.assertEqual(([base64.b64decode(x) for x in got['chunks']], got['done']), ([b'c1'], False))
+        (folder / 'c' / 'list.csv').write_text('0.mp4,0,1\n1.mp4,1,2\n2.mp4,2,3\n')
+        (folder / 'done').write_text('75')
+        got = face.frames('b' * 32, 2, False)
+        self.assertEqual(([base64.b64decode(x) for x in got['chunks']], got['done']), ([b'c2'], True))
+        self.assertEqual(face.frames('b' * 32, 3, False), {'chunks': [], 'done': True})
         self.assertEqual([base64.b64decode(x) for x in face.frames('b' * 32, 0, True)['frames']], [b'w0'])
-        self.assertEqual(face.frames('c' * 32, 0, False), {'frames': [], 'done': True})
+        self.assertEqual(face.frames('c' * 32, 0, False), {'chunks': [], 'done': True})
         with self.assertRaises(InputError):
             face.frames('../x', 0, False)
         reply = {'face_stream': {'id': 'b' * 32, 'fps': 25, 'frames': 9}}

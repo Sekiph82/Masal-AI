@@ -42,8 +42,8 @@ final class FaceDisplay extends FrameLayout {
     private List<Cue> cues = new ArrayList<>();
     private MediaPlayer speech;
     private String expression = "neutral";
-    /** Server-rendered DH_live talking face: JPEG frames that keep arriving while the reply plays. */
-    private final List<byte[]> talking = new ArrayList<>();
+    /** Server-rendered DH_live talking face: decoded frames that keep arriving while the reply plays. */
+    private final List<android.graphics.Bitmap> talking = new ArrayList<>();
     private double talkingFps = 25;
     private int talkingShown = -1;
     private android.graphics.Bitmap talkingPicture;
@@ -164,28 +164,31 @@ final class FaceDisplay extends FrameLayout {
         talkingFps = reply.faceStream != null ? reply.faceStream.fps : 25;
     }
 
-    /** Appends newly fetched face frames (UI thread). */
-    void addTalkingFrames(List<byte[]> frames) {
-        if (speech != null) talking.addAll(frames);
+    /** Appends newly decoded face frames (UI thread); returns false when no reply is playing. */
+    boolean addTalkingFrames(List<android.graphics.Bitmap> frames) {
+        if (speech == null) return false;
+        talking.addAll(frames);
+        return true;
     }
 
     private void stopTalking() {
+        for (android.graphics.Bitmap b : talking) if (b != null) b.recycle();
         talking.clear();
         talkingShown = -1;
-        if (talkingPicture != null) { talkingPicture.recycle(); talkingPicture = null; }
+        talkingPicture = null;
     }
 
-    /** The newest received frame not later than the audio clock, decoded once. */
+    /** The newest received frame not later than the audio clock; frames already shown are freed. */
     private android.graphics.Bitmap talkingFrame(double seconds) {
         if (talking.isEmpty()) return null;
         int index = (int) Math.min(talking.size() - 1, Math.max(0, Math.floor(seconds * talkingFps)));
         if (index != talkingShown) {
-            byte[] jpeg = talking.get(index);
-            android.graphics.Bitmap next = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
-            if (next == null) return talkingPicture;
-            if (talkingPicture != null) talkingPicture.recycle();
-            talkingPicture = next;
-            talkingShown = index;
+            for (int i = Math.max(0, talkingShown - 2); i < index - 2; i++) {
+                android.graphics.Bitmap old = talking.get(i);
+                if (old != null) { old.recycle(); talking.set(i, null); }
+            }
+            android.graphics.Bitmap next = talking.get(index);
+            if (next != null) { talkingPicture = next; talkingShown = index; }
         }
         return talkingPicture;
     }

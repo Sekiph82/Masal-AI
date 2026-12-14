@@ -23,7 +23,7 @@ struct MasalVoiceReply: Decodable {
         let fps: Double
         let frames: Int
     }
-    /// DH_live talking face still rendering on the server: fetch its JPEG frames with
+    /// DH_live talking face still rendering on the server: fetch its frames (watch) or chunks (iPhone) with
     /// `MasalVoiceTransport.face(_:from:)` and show frame floor(audio_seconds * fps).
     let faceStream: FaceStream?
 
@@ -32,8 +32,11 @@ struct MasalVoiceReply: Decodable {
     }
 }
 
+/// One /v1/face answer: JPEG frames for the watch, or one-second H.264 chunks
+/// (25 frames each) for the iPhone, plus whether rendering is over.
 struct MasalFaceFrames: Decodable {
-    let frames: [String]
+    let frames: [String]?
+    let chunks: [String]?
     let done: Bool
 }
 

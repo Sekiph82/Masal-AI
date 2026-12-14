@@ -419,16 +419,21 @@ class DHLiveFace:
             for old_id in unpinned[:-6]:
                 shutil.rmtree(self.jobs.pop(old_id)["dir"], ignore_errors=True)
         self.queue.put(job)
-        # Hold the reply until the first frames exist, so the face stays ahead of the voice.
-        ahead = min(18, math.ceil(seconds * 25))
+        # Hold the reply until the first second of face exists, so the face stays ahead of the voice.
         deadline = time.monotonic() + 4
-        while (time.monotonic() < deadline and not job["failed"]
-               and not (folder / "p" / f"{ahead - 1}.jpg").exists()):
+        while (time.monotonic() < deadline and not job["failed"] and not (folder / "done").exists()
+               and not (folder / "c" / "0.mp4").exists()):
             time.sleep(0.04)
-        return {"id": job_id, "fps": 25, "frames": math.ceil(seconds * 25)}
+        frames = math.ceil(seconds * 25)
+        return {"id": job_id, "fps": 25, "frames": frames, "chunk_frames": FACE_CHUNK,
+                "chunks": math.ceil(frames / FACE_CHUNK)}
 
     def frames(self, job_id: Any, start: Any, watch: bool) -> dict:
-        """Frames from ``start`` that exist now (at most 40), and whether the render is over."""
+        """From ``start`` on, what exists now and whether the render is over.
+
+        Phones get H.264 chunks (one second each, at most 3 per call); the watch gets JPEG
+        frames (at most 40 per call). JPEGs are ~10x larger, too much for a phone link.
+        """
         if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
             raise InputError("invalid face id")
         if type(start) is not int or not 0 <= start < 10_000:
@@ -436,22 +441,30 @@ class DHLiveFace:
         with self.lock:
             job = self.jobs.get(job_id)
         if job is None:
-            return {"frames": [], "done": True}
-        folder = job["dir"] / ("w" if watch else "p")
-        frames = []
-        for number in range(start, start + 40):
-            path = folder / f"{number}.jpg"
+            return {"frames" if watch else "chunks": [], "done": True}
+        # Read "over" first: once done exists, every file it covers is already on disk.
+        over = job["failed"] or (job["dir"] / "done").exists() or (job["dir"] / "cancel").exists()
+        folder, suffix, limit = (job["dir"] / "w", ".jpg", 40) if watch else (job["dir"] / "c", ".mp4", 3)
+        items = []
+        if not watch:
+            # Only chunks the encoder has finished (listed in list.csv) are complete files.
             try:
-                frames.append(base64.b64encode(path.read_bytes()).decode("ascii"))
+                finished = sum(1 for line in (folder / "list.csv").read_text(encoding="ascii").splitlines() if line)
+            except OSError:
+                finished = 0
+            limit = max(0, min(limit, finished - start))
+        for number in range(start, start + limit):
+            try:
+                items.append(base64.b64encode((folder / f"{number}{suffix}").read_bytes()).decode("ascii"))
             except OSError:
                 break
-        over = job["failed"] or (job["dir"] / "done").exists() or (job["dir"] / "cancel").exists()
-        if over and len(frames) == 40:
-            over = False  # more frames are already waiting on disk
-        return {"frames": frames, "done": over}
+        if items and len(items) == (40 if watch else 3):
+            over = False  # more are already waiting on disk
+        return {"chunks" if not watch else "frames": items, "done": over}
 
 
 WATCH_FACE_FPS = 12.5
+FACE_CHUNK = 25
 STAGES = threading.local()
 
 
@@ -471,7 +484,8 @@ def for_device(reply: dict, face_format: Any) -> dict:
     stream = reply.get("face_stream")
     if face_format != "jpeg" or not stream:
         return reply
-    return {**reply, "face_stream": {**stream, "fps": WATCH_FACE_FPS, "frames": math.ceil(stream["frames"] / 2)}}
+    return {**reply, "face_stream": {"id": stream["id"], "fps": WATCH_FACE_FPS,
+                                     "frames": math.ceil(stream["frames"] / 2)}}
 
 
 class LocalProjectHandoffs:

@@ -37,6 +37,7 @@ import android.widget.ScrollView;
 
 import org.json.JSONObject;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -356,24 +357,59 @@ public final class MasalActivity extends Activity {
     /** Pulls DH_live frames while this reply plays; the face shows them on the audio clock. */
     private void fetchFace(VoiceTransport service, VoiceTransport.FaceStream stream, MediaPlayer player, long ticket) {
         VoiceTransport.Call call = new VoiceTransport.Call();
-        faces.execute(() -> {
-            int next = 0;
-            while (output == player && turns.owns(ticket) && next < stream.frames) {
-                try {
-                    VoiceTransport.FaceBatch batch = service.face(call, stream.id, next);
-                    next += batch.frames.size();
-                    if (!batch.frames.isEmpty()) ui.post(() -> {
-                        if (output == player) face.addTalkingFrames(batch.frames);
+        faces.execute(() -> runFace(service, stream, player, ticket, call));
+    }
+
+    private void runFace(VoiceTransport service, VoiceTransport.FaceStream stream, MediaPlayer player,
+                         long ticket, VoiceTransport.Call call) {
+        int next = 0;
+        int chunks = (stream.frames + 24) / 25;
+        java.io.File file = new java.io.File(getCacheDir(), "face-chunk.mp4");
+        while (output == player && turns.owns(ticket) && next < chunks) {
+            try {
+                VoiceTransport.FaceBatch batch = service.face(call, stream.id, next);
+                for (byte[] chunk : batch.chunks) {
+                    if (output != player) return;
+                    List<android.graphics.Bitmap> frames = decodeChunk(chunk, file);
+                    next++;
+                    ui.post(() -> {
+                        if (output != player || !face.addTalkingFrames(frames)) {
+                            for (android.graphics.Bitmap b : frames) b.recycle();
+                        }
                     });
-                    if (batch.done && batch.frames.isEmpty()) return;
-                    if (batch.frames.size() < 40) Thread.sleep(200);
-                } catch (InterruptedException e) {
-                    return;
-                } catch (Exception e) {
-                    try { Thread.sleep(400); } catch (InterruptedException stop) { return; }
                 }
+                if (batch.done && batch.chunks.isEmpty()) break;
+                if (batch.chunks.isEmpty()) Thread.sleep(150);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Exception e) {
+                android.util.Log.w("MasalFace", "face fetch failed: " + e);
+                try { Thread.sleep(400); } catch (InterruptedException stop) { return; }
             }
-        });
+        }
+    }
+
+    /** All frames of one one-second H.264 chunk, decoded in a single pass. */
+    private static List<android.graphics.Bitmap> decodeChunk(byte[] chunk, java.io.File file) throws Exception {
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) { out.write(chunk); }
+        android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(file.getAbsolutePath());
+            int count = Integer.parseInt(retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT));
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.media.MediaMetadataRetriever.BitmapParams params = new android.media.MediaMetadataRetriever.BitmapParams();
+                params.setPreferredConfig(android.graphics.Bitmap.Config.RGB_565);
+                return new java.util.ArrayList<>(retriever.getFramesAtIndex(0, count, params));
+            }
+            List<android.graphics.Bitmap> frames = new java.util.ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                frames.add(retriever.getFrameAtTime(i * 40000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST));
+            }
+            return frames;
+        } finally {
+            retriever.release();
+        }
     }
 
     private void onFocusChange(int change) {

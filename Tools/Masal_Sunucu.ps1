@@ -12,7 +12,7 @@ $vault = Join-Path $env:LOCALAPPDATA "MasalAI\anahtarlar"
 function Get-SavedSecret($name, $prompt) {
     $file = Join-Path $vault "$name.dpapi"
     if (-not $YeniAnahtar -and (Test-Path $file)) {
-        $secure = Get-Content $file -Raw | ConvertTo-SecureString  # DPAPI: only this Windows user
+        $secure = (Get-Content $file -Raw).Trim() | ConvertTo-SecureString  # DPAPI: only this Windows user
     } else {
         $secure = Read-Host $prompt -AsSecureString
         New-Item -ItemType Directory -Force $vault | Out-Null

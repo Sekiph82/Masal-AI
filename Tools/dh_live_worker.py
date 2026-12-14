@@ -26,6 +26,7 @@ WEIGHTS = {
     "checkpoint/lstm/lstm_model_epoch_325.pkl": "aa85f6973b541f1bd3075301ed9fd000d4556858ceb0948afd9766874db15b67",
 }
 FPS = 25
+CHUNK = 25  # one second of phone video per H.264 chunk
 OUT_W, OUT_H = 360, 640
 WATCH_W, WATCH_H = 240, 426
 
@@ -99,9 +100,10 @@ class Renderer:
     def render(self, wav: Path, out: Path) -> int:
         """Write JPEG frames into ``out`` as they are made, so a reply can play while it renders.
 
-        out/p/<n>.jpg: 360x640 phone frame n (25 FPS). out/w/<n>.jpg: 240x426 watch frame n
-        (12.5 FPS, every second phone frame). A frame appears atomically (rename); out/done
-        holds the final phone frame count. Creating out/cancel stops the render early.
+        out/c/<k>.mp4: phone chunk k, silent H.264 360x640 25 FPS, frames 25k..25k+24, each
+        chunk starts with a keyframe; out/c/list.csv lists the chunks that are complete. out/w/<n>.jpg: 240x426 watch frame n (12.5 FPS, every
+        second frame). Files appear atomically (rename); out/done holds the frame count.
+        Creating out/cancel stops the render early.
         """
         cv2, np, torch = self.cv2, self.np, self.torch
         with wave.open(str(wav), "rb") as source:
@@ -111,9 +113,25 @@ class Renderer:
         if not 0.2 <= duration <= 60:
             raise ValueError("audio length out of range")
         expected = math.ceil(duration * FPS)
-        phone, watch = out / "p", out / "w"
+        phone, watch = out / "c", out / "w"
         phone.mkdir(parents=True, exist_ok=True)
         watch.mkdir(parents=True, exist_ok=True)
+        # One encoder for the whole reply; the segment muxer closes a 1 s MP4 per keyframe and
+        # appends its name to c/list.csv only once that file is complete.
+        encoder = subprocess.Popen(
+            ["ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264",
+             "-preset", "faster", "-crf", "28", "-threads", "2", "-g", str(CHUNK), "-keyint_min", str(CHUNK),
+             "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-f", "segment", "-segment_time", str(CHUNK / FPS),
+             "-segment_format", "mp4", "-segment_format_options", "movflags=+faststart",
+             "-reset_timestamps", "1", "-segment_list", str(phone / "list.csv"), "-segment_list_type", "csv",
+             str(phone / "%d.mp4")],
+            stdin=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+        def close_chunk():
+            if encoder.stdin and not encoder.stdin.closed:
+                encoder.stdin.close()
+            encoder.wait(timeout=30)
 
         def publish(folder: Path, number: int, data: bytes):
             temp = folder / f"{number}.tmp"
@@ -121,13 +139,23 @@ class Renderer:
             os.replace(temp, folder / f"{number}.jpg")
 
         def emit(number: int, image):
-            publish(phone, number, cv2.imencode(".jpg", image[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes())
+            encoder.stdin.write(np.ascontiguousarray(image).tobytes())
             if number % 2 == 0:
                 small = cv2.resize(image, (WATCH_W, WATCH_H), interpolation=cv2.INTER_AREA)
                 publish(watch, number // 2,
                         cv2.imencode(".jpg", small[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes())
 
         bs_array = self.Audio2bs(str(wav), self.audio_model)[5:] * 0.5
+        try:
+            written = self._frames(bs_array, expected, out, emit)
+        finally:
+            close_chunk()
+        if not (out / "cancel").exists():
+            (out / "done").write_text(str(written), encoding="ascii")
+        return written
+
+    def _frames(self, bs_array, expected, out, emit) -> int:
+        cv2, np, torch = self.cv2, self.np, self.torch
         last_valid = np.zeros([12], dtype=np.float32)
         last = None
         written = 0
@@ -164,7 +192,6 @@ class Renderer:
         while written < expected and last is not None:
             emit(written, last)
             written += 1
-        (out / "done").write_text(str(written), encoding="ascii")
         return written
 
 

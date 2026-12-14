@@ -52,8 +52,9 @@ final class VoiceTransport {
             return new FaceStream(id, fps, frames);
         }
     }
+    /** Finished one-second H.264 chunks (25 frames each) and whether rendering is over. */
     static final class FaceBatch {
-        final java.util.List<byte[]> frames = new java.util.ArrayList<>();
+        final java.util.List<byte[]> chunks = new java.util.ArrayList<>();
         boolean done;
     }
     static final class Call {
@@ -86,13 +87,13 @@ final class VoiceTransport {
             .put("audio_wav", Base64.encodeToString(pcmWav, Base64.NO_WRAP))
             .put("utc_offset_minutes", TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000));
     }
-    /** New talking-face frames from {@code start} (at most 40) and whether rendering is over. */
+    /** Talking-face chunks from chunk {@code start} on (at most 3). */
     FaceBatch face(Call call, String id, int start) throws Exception {
         JSONObject data = postJson(call, "face", new JSONObject().put("id", id).put("from", start));
         FaceBatch batch = new FaceBatch();
-        JSONArray list = data.optJSONArray("frames");
-        if (list != null) for (int i = 0; i < Math.min(40, list.length()); i++) {
-            batch.frames.add(Base64.decode(list.getString(i), Base64.NO_WRAP));
+        JSONArray list = data.optJSONArray("chunks");
+        if (list != null) for (int i = 0; i < Math.min(3, list.length()); i++) {
+            batch.chunks.add(Base64.decode(list.getString(i), Base64.NO_WRAP));
         }
         batch.done = data.optBoolean("done", true);
         return batch;

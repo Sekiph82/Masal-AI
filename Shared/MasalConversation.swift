@@ -1,4 +1,8 @@
 import AVFAudio
+#if os(iOS)
+import AVFoundation
+import CoreImage
+#endif
 import Combine
 import Foundation
 import SwiftUI
@@ -344,11 +348,25 @@ import WatchKit
                     continue
                 }
                 guard let self, !Task.isCancelled, self.generation.owns(ticket) else { return }
-                let frames = batch.frames.compactMap { Data(base64Encoded: $0) }
+                #if os(iOS)
+                // iPhone: one-second H.264 chunks, decoded off the main actor into JPEG frames.
+                let chunks = (batch.chunks ?? []).compactMap { Data(base64Encoded: $0) }
+                for chunk in chunks {
+                    let frames = await Task.detached(priority: .userInitiated) { MasalFaceChunk.frames(chunk) }.value
+                    guard !Task.isCancelled, self.generation.owns(ticket) else { return }
+                    self.talkingFrames.append(contentsOf: frames)
+                }
+                next += chunks.count
+                let total = (stream.frames + 24) / 25
+                if batch.done && chunks.isEmpty || next >= total { return }
+                if chunks.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
+                #else
+                let frames = (batch.frames ?? []).compactMap { Data(base64Encoded: $0) }
                 self.talkingFrames.append(contentsOf: frames)
                 next += frames.count
                 if batch.done && frames.isEmpty || next >= stream.frames { return }
                 if frames.count < 40 { try? await Task.sleep(for: .milliseconds(200)) }
+                #endif
             }
         }
     }
@@ -452,3 +470,41 @@ struct MasalMouth {
         return .init(aperture: base * min(1, max(0, amount)), width: width)
     }
 }
+
+#if os(iOS)
+/// Decodes one silent H.264 face chunk from the server into JPEG frames for `MasalArtwork.talking`.
+enum MasalFaceChunk {
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    nonisolated static func frames(_ chunk: Data) -> [Data] {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard (try? chunk.write(to: url)) != nil else { return [] }
+        let asset = AVURLAsset(url: url)
+        let semaphore = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var track: AVAssetTrack?
+        asset.loadTracks(withMediaType: .video) { tracks, _ in
+            track = tracks?.first
+            semaphore.signal()
+        }
+        semaphore.wait()
+        guard let track, let reader = try? AVAssetReader(asset: asset) else { return [] }
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { return [] }
+        reader.add(output)
+        guard reader.startReading() else { return [] }
+        var frames: [Data] = []
+        while let sample = output.copyNextSampleBuffer() {
+            guard let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let image = CIImage(cvPixelBuffer: pixels)
+            if let cg = context.createCGImage(image, from: image.extent),
+               let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.85) {
+                frames.append(jpeg)
+            }
+        }
+        return frames
+    }
+}
+#endif
