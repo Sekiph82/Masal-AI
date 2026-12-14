@@ -128,8 +128,10 @@ import WatchKit
 
     private func heard(_ pcm: [Int16], voiceProbability: Float? = nil) {
         #if os(watchOS)
-        // Without an echo canceller the watch would hear its own speaker.
-        if audio.isPlaying || audio.effectPlaying || Date() < audioRelease {
+        // Without an echo canceller the watch would hear its own speaker. Use the
+        // phase, not audio.isPlaying: the player node keeps reporting "playing"
+        // after its last buffer until it is stopped, which muted the watch for good.
+        if phase == .speaking || audio.effectPlaying || Date() < audioRelease {
             microphone = MasalSpeechGate()
             return
         }
