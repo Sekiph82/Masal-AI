@@ -127,6 +127,13 @@ import WatchKit
     }
 
     private func heard(_ pcm: [Int16], voiceProbability: Float? = nil) {
+        #if os(watchOS)
+        // Without an echo canceller the watch would hear its own speaker.
+        if audio.isPlaying || audio.effectPlaying || Date() < audioRelease {
+            microphone = MasalSpeechGate()
+            return
+        }
+        #endif
         switch microphone.accept(pcm, speaking: audio.isPlaying || audio.effectPlaying || Date() < audioRelease,
                                  voiceProbability: voiceProbability) {
         case .none:

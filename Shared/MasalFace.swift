@@ -106,11 +106,20 @@ import ContactsUI
             let pose = model.mouth(at: time.date)
             let age = max(0, time.date.timeIntervalSince(model.phaseStart))
             Canvas { ctx, canvas in
+                #if os(watchOS)
+                // Fill the watch screen; keep Masal's face (about 43% down the
+                // 9:16 frame) in the middle and crop the rest top and bottom.
+                let side = max(canvas.width, canvas.height * 9 / 16)
+                let tall = side * 16 / 9
+                let x = (canvas.width - side) / 2
+                let y = min(0, max(canvas.height - tall, canvas.height / 2 - tall * 0.43))
+                #else
                 // The whole 9:16 picture, face and T-shirt print, fitted inside the screen.
                 let side = min(canvas.width, canvas.height * 9 / 16)
                 let tall = side * 16 / 9
                 let x = (canvas.width - side) / 2
                 let y = (canvas.height - tall) / 2
+                #endif
                 let full = CGRect(x: x, y: y, width: side, height: tall)
                 if model.phase == .speaking, !model.talkingFrames.isEmpty, let elapsed = model.speechElapsed,
                    let face = artwork.talking(model.talkingFrames, id: model.talkingID,

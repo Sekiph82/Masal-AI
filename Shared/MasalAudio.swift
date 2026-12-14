@@ -196,15 +196,22 @@ enum MasalWAV {
         #if os(iOS)
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
         #else
-        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [])
+        // watchOS: no .voiceChat. Its voice processor crashed the watch's audiomxd
+        // (EXC_BAD_ACCESS in VoiceProcessor) and the watch rebooted.
+        try session.setCategory(.playAndRecord, mode: .default, options: [])
         #endif
         try session.setActive(true)
         ownsSession = true
         do {
             let engine = AVAudioEngine()
             let node = engine.inputNode
+            #if os(watchOS)
+            // No echo canceller on the watch (see above); MasalConversation ignores the
+            // microphone while Masal is speaking, so there is no barge-in there.
+            #else
             // Don't silently fall back to echo-driven false interruptions.
             try node.setVoiceProcessingEnabled(true)
+            #endif
             let inputFormat = node.outputFormat(forBus: 0)
             guard inputFormat.sampleRate >= 8_000, inputFormat.channelCount > 0,
                   inputFormat.commonFormat == .pcmFormatFloat32,
