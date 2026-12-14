@@ -26,6 +26,7 @@ WEIGHTS = {
     "checkpoint/lstm/lstm_model_epoch_325.pkl": "aa85f6973b541f1bd3075301ed9fd000d4556858ceb0948afd9766874db15b67",
 }
 FPS = 25
+MOUTH_GAIN = float(os.environ.get("MASAL_DH_MOUTH", "1.8"))
 CHUNK = 25  # one second of phone video per H.264 chunk
 OUT_W, OUT_H = 360, 640
 WATCH_W, WATCH_H = 240, 426
@@ -145,7 +146,8 @@ class Renderer:
                 publish(watch, number // 2,
                         cv2.imencode(".jpg", small[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes())
 
-        bs_array = self.Audio2bs(str(wav), self.audio_model)[5:] * 0.5
+        # Upstream's demo scales mouth motion by 0.5 (tuned for Mandarin); Turkish needs more.
+        bs_array = self.Audio2bs(str(wav), self.audio_model)[5:] * MOUTH_GAIN
         try:
             written = self._frames(bs_array, expected, out, emit)
         finally:

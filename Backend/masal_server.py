@@ -383,6 +383,7 @@ class DHLiveFace:
                     continue
                 if (job["dir"] / "cancel").exists():
                     continue
+                job["began"] = time.monotonic()
                 self.process.stdin.write(json.dumps({"wav": str(job["wav"]), "out": str(job["dir"])}) + chr(10))
                 self.process.stdin.flush()
                 answer = json.loads(self.lines.get(timeout=30 + 3 * job["seconds"]))
@@ -419,14 +420,45 @@ class DHLiveFace:
             for old_id in unpinned[:-6]:
                 shutil.rmtree(self.jobs.pop(old_id)["dir"], ignore_errors=True)
         self.queue.put(job)
-        # Hold the reply until the first second of face exists, so the face stays ahead of the voice.
-        deadline = time.monotonic() + 4
-        while (time.monotonic() < deadline and not job["failed"] and not (folder / "done").exists()
-               and not (folder / "c" / "0.mp4").exists()):
-            time.sleep(0.04)
         frames = math.ceil(seconds * 25)
+        self._hold(job, math.ceil(frames / FACE_CHUNK))
         return {"id": job_id, "fps": 25, "frames": frames, "chunk_frames": FACE_CHUNK,
                 "chunks": math.ceil(frames / FACE_CHUNK)}
+
+    @staticmethod
+    def finished_chunks(folder: Path) -> int:
+        try:
+            return sum(1 for line in (folder / "c" / "list.csv").read_text(encoding="ascii").splitlines() if line)
+        except OSError:
+            return 0
+
+    def _hold(self, job: dict, total: int, margin: float | None = None, limit: float = 20.0) -> None:
+        """Hold the reply until the face can stay ahead of the voice for the whole reply.
+
+        The device plays audio as soon as the reply arrives and needs chunk k (second k) about
+        ``margin`` seconds (fetch + decode) before second k of the audio. With chunks finishing
+        every ``pace`` seconds, chunk k is ready at now + (k - done + 1) * pace; holding until that
+        is <= k - margin for every remaining k keeps lips and voice in sync even when the laptop
+        renders slower than real time (busy CPU), at the cost of a later start.
+        """
+        margin = FACE_MARGIN if margin is None else margin
+        folder, start = job["dir"], time.monotonic()
+        seen, seen_at = 0, None
+        while time.monotonic() - start < limit and not job["failed"] and not (folder / "done").exists():
+            done = self.finished_chunks(folder)
+            now = time.monotonic()
+            if done != seen:
+                if seen == 0:
+                    first_at = now
+                seen, seen_at = done, now
+            if done >= 1:
+                began = job.get("began", start)
+                # Seconds per chunk: the steady rate once two chunks exist, else the first chunk's time.
+                pace = (seen_at - first_at) / (seen - 1) if seen >= 2 else now - began
+                pace = max(pace, now - seen_at)  # a slow chunk in progress counts too
+                if all(now + (k - done + 1) * pace <= now + k - margin for k in (done, total - 1) if k >= done):
+                    return
+            time.sleep(0.05)
 
     def frames(self, job_id: Any, start: Any, watch: bool) -> dict:
         """From ``start`` on, what exists now and whether the render is over.
@@ -465,6 +497,7 @@ class DHLiveFace:
 
 WATCH_FACE_FPS = 12.5
 FACE_CHUNK = 25
+FACE_MARGIN = 0.8  # seconds a phone needs to fetch and decode one chunk before showing it
 STAGES = threading.local()
 
 
